@@ -5,9 +5,9 @@
 Pod::Spec.new do |s|
   s.name             = 'famap'
   s.version          = '0.0.1'
-  s.summary          = 'A new Flutter plugin project.'
+  s.summary          = 'A Flutter plugin for AMap (高德地图).'
   s.description      = <<-DESC
-A new Flutter plugin project.
+A Flutter plugin that provides AMap (高德地图) functionality including location and map view.
                        DESC
   s.homepage         = 'http://example.com'
   s.license          = { :file => '../LICENSE' }
@@ -17,13 +17,17 @@ A new Flutter plugin project.
   s.dependency 'Flutter'
   s.platform = :ios, '13.0'
 
+  # 高德地图 3D SDK (无 IDFA)
+  s.dependency 'AMap3DMap-NO-IDFA', '~> 10.1'
+  # 高德定位 SDK (无 IDFA)
+  s.dependency 'AMapLocation-NO-IDFA', '~> 2.11'
+  # 高德搜索 SDK (逆地理编码、POI搜索等)
+  s.dependency 'AMapSearch-NO-IDFA', '~> 9.7'
+
   # Flutter.framework does not contain a i386 slice.
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES', 'EXCLUDED_ARCHS[sdk=iphonesimulator*]' => 'i386' }
   s.swift_version = '5.0'
 
-  # If your plugin requires a privacy manifest, for example if it uses any
-  # required reason APIs, update the PrivacyInfo.xcprivacy file to describe your
-  # plugin's privacy impact, and then uncomment this line. For more information,
-  # see https://developer.apple.com/documentation/bundleresources/privacy_manifest_files
-  # s.resource_bundles = {'famap_privacy' => ['Resources/PrivacyInfo.xcprivacy']}
+  # Privacy manifest
+  s.resource_bundles = {'famap_privacy' => ['Resources/PrivacyInfo.xcprivacy']}
 end

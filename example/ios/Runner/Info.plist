@@ -45,5 +45,13 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	
+	<!-- 定位权限描述 -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>App 需要访问您的位置信息以提供定位服务</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>App 需要访问您的位置信息以提供定位服务</string>
+	<key>NSLocationAlwaysUsageDescription</key>
+	<string>App 需要访问您的位置信息以提供定位服务</string>
 </dict>
 </plist>

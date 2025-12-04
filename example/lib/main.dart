@@ -1,62 +1,398 @@
 import 'package:flutter/material.dart';
-import 'dart:async';
-
-import 'package:flutter/services.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:famap/famap.dart';
+import 'package:permission_handler/permission_handler.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // 初始化高德地图 SDK
+  await Famap.init(androidKey: 'YOUR_ANDROID_KEY', iosKey: 'YOUR_IOS_KEY');
+
   runApp(const MyApp());
 }
 
-class MyApp extends StatefulWidget {
+class MyApp extends StatelessWidget {
   const MyApp({super.key});
-
-  @override
-  State<MyApp> createState() => _MyAppState();
-}
-
-class _MyAppState extends State<MyApp> {
-  String _platformVersion = 'Unknown';
-  final _famapPlugin = Famap();
-
-  @override
-  void initState() {
-    super.initState();
-    initPlatformState();
-  }
-
-  // Platform messages are asynchronous, so we initialize in an async method.
-  Future<void> initPlatformState() async {
-    String platformVersion;
-    // Platform messages may fail, so we use a try/catch PlatformException.
-    // We also handle the message potentially returning null.
-    try {
-      platformVersion =
-          await _famapPlugin.getPlatformVersion() ?? 'Unknown platform version';
-    } on PlatformException {
-      platformVersion = 'Failed to get platform version.';
-    }
-
-    // If the widget was removed from the tree while the asynchronous platform
-    // message was in flight, we want to discard the reply rather than calling
-    // setState to update our non-existent appearance.
-    if (!mounted) return;
-
-    setState(() {
-      _platformVersion = platformVersion;
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      home: Scaffold(
-        appBar: AppBar(
-          title: const Text('Plugin example app'),
-        ),
-        body: Center(
-          child: Text('Running on: $_platformVersion\n'),
-        ),
+      title: 'Famap Example',
+      theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue), useMaterial3: true),
+      home: const MapPage(),
+    );
+  }
+}
+
+// 北京天安门坐标
+const _initialPosition = CameraPosition(target: LatLng(39.909187, 116.397451), zoom: 15.0);
+
+class MapPage extends HookWidget {
+  const MapPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // 状态
+    final mapController = useRef<AMapController?>(null);
+    final selectedLocation = useState<LatLng?>(null);
+    final reGeocodeResult = useState<ReGeocodeResult?>(null);
+    final selectedPoi = useState<Poi?>(null);
+    final isLocating = useState(false);
+    final isMoving = useState(false);
+    final isSearching = useState(false);
+    final isSnapping = useRef(false);
+
+    // 更新地图上的 POI 标记
+    void updatePoiMarkers() {
+      final pois = reGeocodeResult.value?.pois ?? [];
+      if (pois.isEmpty) {
+        mapController.value?.clearPoiMarkers();
+        return;
+      }
+
+      // POI 已按距离排序，取前 4 个
+      final displayPois = pois.take(4).toList();
+      final selectedIndex = selectedPoi.value != null ? displayPois.indexWhere((p) => p.id == selectedPoi.value!.id) : 0;
+
+      mapController.value?.setPoiMarkers(
+        displayPois.map((p) => p.location).toList(),
+        selectedIndex: selectedIndex >= 0 ? selectedIndex : 0,
+      );
+    }
+
+    // 吸附到指定 POI
+    Future<void> snapToPoi(Poi poi, double zoom) async {
+      selectedPoi.value = poi;
+      selectedLocation.value = poi.location;
+
+      // 设置吸附标志，防止 onCameraIdle 再次触发查询
+      isSnapping.value = true;
+
+      // 移动地图到 POI 坐标，保留当前缩放级别
+      await mapController.value?.moveCamera(CameraPosition(target: poi.location, zoom: zoom), animated: true, duration: 200);
+
+      // 更新 POI 标记
+      updatePoiMarkers();
+    }
+
+    // 逆地理编码
+    Future<void> doReGeocode(LatLng location, double currentZoom) async {
+      isSearching.value = true;
+
+      try {
+        final result = await Famap.reGeocode(location);
+        if (result != null) {
+          debugPrint('POI count: ${result.pois.length}');
+          // 按距离排序
+          final sortedPois = List<Poi>.from(result.pois)..sort((a, b) => (a.distance ?? 999999).compareTo(b.distance ?? 999999));
+
+          reGeocodeResult.value = ReGeocodeResult(
+            address: result.address,
+            country: result.country,
+            province: result.province,
+            city: result.city,
+            district: result.district,
+            street: result.street,
+            streetNumber: result.streetNumber,
+            pois: sortedPois,
+          );
+
+          // 吸附到最近的 POI（排序后第一个就是最近的），保留当前缩放级别
+          if (sortedPois.isNotEmpty) {
+            await snapToPoi(sortedPois.first, currentZoom);
+          }
+        }
+      } catch (e) {
+        debugPrint('ReGeocode error: $e');
+      } finally {
+        isSearching.value = false;
+      }
+    }
+
+    // 选择列表中的 POI
+    Future<void> selectPoi(Poi poi) async {
+      selectedPoi.value = poi;
+
+      // 获取当前缩放级别
+      final currentPosition = await mapController.value?.getCameraPosition();
+      final currentZoom = currentPosition?.zoom ?? 16.0;
+
+      // 吸附到选中的 POI，保留当前缩放级别
+      isSnapping.value = true;
+      await mapController.value?.moveCamera(
+        CameraPosition(target: poi.location, zoom: currentZoom),
+        animated: true,
+        duration: 200,
+      );
+
+      updatePoiMarkers();
+    }
+
+    // 请求定位权限
+    Future<bool> requestLocationPermission() async {
+      var status = await Permission.location.status;
+
+      if (status.isGranted) return true;
+
+      status = await Permission.location.request();
+
+      if (status.isGranted) return true;
+
+      if (status.isPermanentlyDenied) {
+        final shouldOpenSettings = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('需要定位权限'),
+            content: const Text('定位功能需要访问您的位置信息，请在设置中开启定位权限。'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+              TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('去设置')),
+            ],
+          ),
+        );
+
+        if (shouldOpenSettings == true) {
+          await openAppSettings();
+        }
+      }
+
+      return false;
+    }
+
+    // 获取当前位置
+    Future<void> getLocation() async {
+      isLocating.value = true;
+
+      try {
+        final hasPermission = await requestLocationPermission();
+        if (!hasPermission) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('未获得定位权限')));
+          return;
+        }
+
+        final location = await Famap.getLocation();
+        if (location != null) {
+          await mapController.value?.moveCamera(CameraPosition(target: location.latLng, zoom: 16.0));
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('定位失败')));
+        }
+      } catch (e) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('定位错误: $e')));
+      } finally {
+        isLocating.value = false;
+      }
+    }
+
+    // 确认位置
+    void confirmLocation() {
+      final poi = selectedPoi.value;
+      final result = reGeocodeResult.value;
+      final location = poi?.location ?? selectedLocation.value;
+
+      debugPrint('=== 确认位置 ===');
+      debugPrint('选中坐标: ${location?.latitude}, ${location?.longitude}');
+      debugPrint('选中 POI: ${poi?.name} (${poi?.id})');
+      debugPrint('POI 地址: ${poi?.address}');
+      debugPrint('POI 距离: ${poi?.distance}m');
+      debugPrint('逆地理地址: ${result?.address}');
+      debugPrint('省市区: ${result?.province} ${result?.city} ${result?.district}');
+      debugPrint('街道: ${result?.street} ${result?.streetNumber}');
+      debugPrint('--- 原始数据 ---');
+      debugPrint(
+        'selectedPoi: ${poi != null ? {
+                'id': poi.id,
+                'name': poi.name,
+                'type': poi.type,
+                'address': poi.address,
+                'location': {'lat': poi.location.latitude, 'lng': poi.location.longitude},
+                'distance': poi.distance,
+              } : null}',
+      );
+      debugPrint(
+        'reGeocodeResult: ${result != null ? {
+                'address': result.address,
+                'country': result.country,
+                'province': result.province,
+                'city': result.city,
+                'district': result.district,
+                'street': result.street,
+                'streetNumber': result.streetNumber,
+                'pois': result.pois.map((p) => {'id': p.id, 'name': p.name, 'distance': p.distance}).toList(),
+              } : null}',
+      );
+      debugPrint('================');
+
+      if (location != null) {
+        final name = poi?.name ?? result?.address ?? '';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('已选择: $name')));
+      }
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('高德地图示例'), backgroundColor: Theme.of(context).colorScheme.inversePrimary),
+      body: Stack(
+        children: [
+          // 地图视图
+          AMapView(
+            initialCameraPosition: _initialPosition,
+            myLocationEnabled: true,
+            zoomControlsEnabled: false,
+            compassEnabled: false,
+            scaleControlsEnabled: true,
+            onMapCreated: (controller) {
+              mapController.value = controller;
+            },
+            onCameraMoveStart: () {
+              // 如果是吸附触发的移动，不清除状态
+              if (isSnapping.value) return;
+
+              isMoving.value = true;
+              selectedPoi.value = null;
+              mapController.value?.clearPoiMarkers();
+            },
+            onCameraIdle: (position) {
+              // 如果是吸附触发的移动，不再查询
+              if (isSnapping.value) {
+                isSnapping.value = false;
+                return;
+              }
+
+              isMoving.value = false;
+              selectedLocation.value = position.target;
+              doReGeocode(position.target, position.zoom);
+            },
+          ),
+
+          // 大头针 - 固定在地图中央
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 36),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                transform: Matrix4.translationValues(0, isMoving.value ? -10 : 0, 0),
+                child: const Icon(Icons.location_pin, size: 48, color: Colors.red),
+              ),
+            ),
+          ),
+
+          // 加载指示器
+          if (isSearching.value)
+            const Center(
+              child: Padding(
+                padding: .only(top: 60),
+                child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+              ),
+            ),
+
+          // 定位按钮 - 右上角
+          Positioned(
+            right: 16,
+            top: 16,
+            child: FloatingActionButton.small(
+              onPressed: isLocating.value ? null : getLocation,
+              backgroundColor: Colors.white,
+              child: isLocating.value
+                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.my_location, color: Colors.blue),
+            ),
+          ),
+
+          // 底部信息卡片
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 16,
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: .circular(12),
+                boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, 2))],
+              ),
+              clipBehavior: .antiAlias,
+              child: Column(
+                mainAxisSize: .min,
+                children: [
+                  // 附近 POI 列表
+                  if (reGeocodeResult.value?.pois.isNotEmpty == true)
+                    SizedBox(
+                      height: 180,
+                      child: ListView.separated(
+                        padding: .zero,
+                        itemCount: reGeocodeResult.value!.pois.length,
+                        separatorBuilder: (_, _) =>
+                            Container(height: 0.5, margin: const .symmetric(horizontal: 16), color: const Color(0xFFE5E5E5)),
+                        itemBuilder: (context, index) {
+                          final poi = reGeocodeResult.value!.pois[index];
+                          final isSelected = selectedPoi.value?.id == poi.id;
+                          return InkWell(
+                            onTap: () => selectPoi(poi),
+                            child: Container(
+                              padding: const .symmetric(horizontal: 16, vertical: 12),
+                              color: isSelected ? const Color(0xFFF5F5F5) : Colors.white,
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          poi.name,
+                                          maxLines: 1,
+                                          overflow: .ellipsis,
+                                          style: const TextStyle(fontSize: 15, fontWeight: .w500, color: Color(0xFF191919)),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          '${poi.distance ?? 0}m · ${poi.address ?? ''}',
+                                          maxLines: 1,
+                                          overflow: .ellipsis,
+                                          style: const TextStyle(fontSize: 12, color: Color(0xFF969C9B)),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (isSelected) const Icon(Icons.check, color: Color(0xFF24BD8F), size: 20),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+
+                  // 确认按钮
+                  Padding(
+                    padding: const .fromLTRB(16, 12, 16, 16),
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF24BD8F), Color(0xFF05A58A)],
+                            begin: .centerLeft,
+                            end: .centerRight,
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: ElevatedButton(
+                          onPressed: selectedLocation.value != null ? confirmLocation : null,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.transparent,
+                            shadowColor: Colors.transparent,
+                            shape: RoundedRectangleBorder(borderRadius: .circular(8)),
+                          ),
+                          child: const Text('确认位置', style: TextStyle(fontSize: 16, color: Colors.white)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

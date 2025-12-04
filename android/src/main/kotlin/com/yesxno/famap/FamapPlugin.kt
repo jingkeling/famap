@@ -1,38 +1,210 @@
 package com.yesxno.famap
 
+import android.app.Activity
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import com.amap.api.location.AMapLocationClient
+import com.amap.api.location.AMapLocationClientOption
+import com.amap.api.maps.MapsInitializer
+import com.amap.api.services.core.LatLonPoint
+import com.amap.api.services.core.ServiceSettings
+import com.amap.api.services.geocoder.GeocodeSearch
+import com.amap.api.services.geocoder.RegeocodeQuery
+import com.amap.api.services.geocoder.RegeocodeResult
 import io.flutter.embedding.engine.plugins.FlutterPlugin
+import io.flutter.embedding.engine.plugins.activity.ActivityAware
+import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler
 import io.flutter.plugin.common.MethodChannel.Result
 
-/** FamapPlugin */
-class FamapPlugin :
-    FlutterPlugin,
-    MethodCallHandler {
-    // The MethodChannel that will the communication between Flutter and native Android
-    //
-    // This local reference serves to register the plugin with the Flutter Engine and unregister it
-    // when the Flutter Engine is detached from the Activity
+class FamapPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
     private lateinit var channel: MethodChannel
+    private lateinit var context: Context
+    private var activity: Activity? = null
+    private var locationClient: AMapLocationClient? = null
+    private lateinit var flutterPluginBinding: FlutterPlugin.FlutterPluginBinding
+    private val mainHandler = Handler(Looper.getMainLooper())
 
-    override fun onAttachedToEngine(flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
-        channel = MethodChannel(flutterPluginBinding.binaryMessenger, "famap")
+    override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        flutterPluginBinding = binding
+        context = binding.applicationContext
+        channel = MethodChannel(binding.binaryMessenger, "famap")
         channel.setMethodCallHandler(this)
+
+        // 注册 PlatformView 工厂
+        binding.platformViewRegistry.registerViewFactory(
+            "com.yesxno.famap/mapview",
+            AMapViewFactory(binding.binaryMessenger)
+        )
     }
 
-    override fun onMethodCall(
-        call: MethodCall,
-        result: Result
-    ) {
-        if (call.method == "getPlatformVersion") {
-            result.success("Android ${android.os.Build.VERSION.RELEASE}")
-        } else {
-            result.notImplemented()
+    override fun onMethodCall(call: MethodCall, result: Result) {
+        when (call.method) {
+            "init" -> {
+                val key = call.argument<String>("key")
+                if (key != null) {
+                    // 设置高德地图隐私合规
+                    MapsInitializer.updatePrivacyShow(context, true, true)
+                    MapsInitializer.updatePrivacyAgree(context, true)
+                    AMapLocationClient.updatePrivacyShow(context, true, true)
+                    AMapLocationClient.updatePrivacyAgree(context, true)
+                    ServiceSettings.updatePrivacyShow(context, true, true)
+                    ServiceSettings.updatePrivacyAgree(context, true)
+                    // 设置 API Key
+                    MapsInitializer.setApiKey(key)
+                    AMapLocationClient.setApiKey(key)
+                    ServiceSettings.getInstance().setApiKey(key)
+                    result.success(null)
+                } else {
+                    result.error("INVALID_KEY", "API Key is required", null)
+                }
+            }
+
+            "getLocation" -> {
+                getLocation(result)
+            }
+
+            "reGeocode" -> {
+                val latitude = call.argument<Double>("latitude")
+                val longitude = call.argument<Double>("longitude")
+                if (latitude != null && longitude != null) {
+                    reGeocode(latitude, longitude, result)
+                } else {
+                    result.error("INVALID_PARAMS", "latitude and longitude are required", null)
+                }
+            }
+
+            else -> result.notImplemented()
+        }
+    }
+
+    private fun getLocation(result: Result) {
+        try {
+            locationClient = AMapLocationClient(context)
+            val option = AMapLocationClientOption()
+            option.isOnceLocation = true
+            option.locationMode = AMapLocationClientOption.AMapLocationMode.Hight_Accuracy
+            option.isNeedAddress = true
+            option.httpTimeOut = 30000
+
+            locationClient?.setLocationOption(option)
+            locationClient?.setLocationListener { location ->
+                mainHandler.post {
+                    if (location != null) {
+                        if (location.errorCode == 0) {
+                            val locationMap = mapOf(
+                                "latitude" to location.latitude,
+                                "longitude" to location.longitude,
+                                "accuracy" to location.accuracy.toDouble(),
+                                "address" to location.address,
+                                "country" to location.country,
+                                "province" to location.province,
+                                "city" to location.city,
+                                "district" to location.district
+                            )
+                            result.success(locationMap)
+                        } else {
+                            result.error(
+                                "LOCATION_ERROR",
+                                "Location error: ${location.errorCode} - ${location.errorInfo}",
+                                null
+                            )
+                        }
+                    } else {
+                        result.error("LOCATION_ERROR", "Location is null", null)
+                    }
+                    locationClient?.stopLocation()
+                    locationClient?.onDestroy()
+                    locationClient = null
+                }
+            }
+            locationClient?.startLocation()
+        } catch (e: Exception) {
+            result.error("LOCATION_ERROR", e.message, null)
+        }
+    }
+
+    private fun reGeocode(latitude: Double, longitude: Double, result: Result) {
+        try {
+            val geocodeSearch = GeocodeSearch(context)
+            geocodeSearch.setOnGeocodeSearchListener(object : GeocodeSearch.OnGeocodeSearchListener {
+                override fun onRegeocodeSearched(regeocodeResult: RegeocodeResult?, resultCode: Int) {
+                    mainHandler.post {
+                        if (resultCode == 1000 && regeocodeResult?.regeocodeAddress != null) {
+                            val address = regeocodeResult.regeocodeAddress
+
+                            // 转换 POI 列表
+                            val pois = address.pois?.map { poi ->
+                                mapOf(
+                                    "id" to (poi.poiId ?: ""),
+                                    "name" to (poi.title ?: ""),
+                                    "type" to poi.typeDes,
+                                    "address" to poi.snippet,
+                                    "location" to mapOf(
+                                        "latitude" to poi.latLonPoint.latitude,
+                                        "longitude" to poi.latLonPoint.longitude
+                                    ),
+                                    "distance" to poi.distance
+                                )
+                            } ?: emptyList()
+
+                            val resultMap = mapOf(
+                                "address" to address.formatAddress,
+                                "country" to address.country,
+                                "province" to address.province,
+                                "city" to address.city,
+                                "district" to address.district,
+                                "street" to address.streetNumber?.street,
+                                "streetNumber" to address.streetNumber?.number,
+                                "pois" to pois
+                            )
+                            result.success(resultMap)
+                        } else {
+                            result.error("REGEOCODE_ERROR", "ReGeocode failed: $resultCode", null)
+                        }
+                    }
+                }
+
+                override fun onGeocodeSearched(p0: com.amap.api.services.geocoder.GeocodeResult?, p1: Int) {
+                    // 地理编码回调，这里不处理
+                }
+            })
+
+            val query = RegeocodeQuery(
+                LatLonPoint(latitude, longitude),
+                1000f, // 搜索半径 1000 米
+                "" // POI 类型，空字符串表示所有类型
+            )
+            query.setLatLonType(GeocodeSearch.AMAP)
+            query.extensions = "all" // 返回完整信息（包含 POI）
+            geocodeSearch.getFromLocationAsyn(query)
+        } catch (e: Exception) {
+            result.error("REGEOCODE_ERROR", e.message, null)
         }
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         channel.setMethodCallHandler(null)
+        locationClient?.onDestroy()
+        locationClient = null
+    }
+
+    override fun onAttachedToActivity(binding: ActivityPluginBinding) {
+        activity = binding.activity
+    }
+
+    override fun onDetachedFromActivityForConfigChanges() {
+        activity = null
+    }
+
+    override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
+        activity = binding.activity
+    }
+
+    override fun onDetachedFromActivity() {
+        activity = null
     }
 }

@@ -48,6 +48,9 @@ android {
     }
 
     dependencies {
+        // 高德地图合包 (3D地图 + 定位 + 搜索)
+        implementation 'com.amap.api:3dmap-location-search:10.1.600_loc6.5.1_sea9.7.4'
+        
         testImplementation("org.jetbrains.kotlin:kotlin-test")
         testImplementation("org.mockito:mockito-core:5.0.0")
     }
