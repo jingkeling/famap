@@ -93,8 +93,14 @@ class MapPage extends HookWidget {
             province: result.province,
             city: result.city,
             district: result.district,
+            adcode: result.adcode,
+            citycode: result.citycode,
             street: result.street,
             streetNumber: result.streetNumber,
+            township: result.township,
+            towncode: result.towncode,
+            building: result.building,
+            neighborhood: result.neighborhood,
             pois: sortedPois,
           );
 
@@ -190,38 +196,39 @@ class MapPage extends HookWidget {
       final result = reGeocodeResult.value;
       final location = poi?.location ?? selectedLocation.value;
 
-      debugPrint('=== 确认位置 ===');
-      debugPrint('选中坐标: ${location?.latitude}, ${location?.longitude}');
-      debugPrint('选中 POI: ${poi?.name} (${poi?.id})');
-      debugPrint('POI 地址: ${poi?.address}');
-      debugPrint('POI 距离: ${poi?.distance}m');
-      debugPrint('逆地理地址: ${result?.address}');
-      debugPrint('省市区: ${result?.province} ${result?.city} ${result?.district}');
-      debugPrint('街道: ${result?.street} ${result?.streetNumber}');
-      debugPrint('--- 原始数据 ---');
-      debugPrint(
-        'selectedPoi: ${poi != null ? {
-                'id': poi.id,
-                'name': poi.name,
-                'type': poi.type,
-                'address': poi.address,
-                'location': {'lat': poi.location.latitude, 'lng': poi.location.longitude},
-                'distance': poi.distance,
-              } : null}',
-      );
-      debugPrint(
-        'reGeocodeResult: ${result != null ? {
-                'address': result.address,
-                'country': result.country,
-                'province': result.province,
-                'city': result.city,
-                'district': result.district,
-                'street': result.street,
-                'streetNumber': result.streetNumber,
-                'pois': result.pois.map((p) => {'id': p.id, 'name': p.name, 'distance': p.distance}).toList(),
-              } : null}',
-      );
-      debugPrint('================');
+      debugPrint('');
+      debugPrint('╔══════════════════════════════════════════════════════════════');
+      debugPrint('║ 确认位置 - 完整返回数据');
+      debugPrint('╠══════════════════════════════════════════════════════════════');
+      debugPrint('║ 【选中坐标】');
+      debugPrint('║   latitude: ${location?.latitude}');
+      debugPrint('║   longitude: ${location?.longitude}');
+      debugPrint('╠──────────────────────────────────────────────────────────────');
+      debugPrint('║ 【选中 POI】');
+      debugPrint('║   id: ${poi?.id}');
+      debugPrint('║   name: ${poi?.name}');
+      debugPrint('║   type: ${poi?.type}');
+      debugPrint('║   address: ${poi?.address}');
+      debugPrint('║   distance: ${poi?.distance}m');
+      debugPrint('║   location: ${poi?.location.latitude}, ${poi?.location.longitude}');
+      debugPrint('╠──────────────────────────────────────────────────────────────');
+      debugPrint('║ 【逆地理编码结果 ReGeocodeResult】');
+      debugPrint('║   address: ${result?.address}');
+      debugPrint('║   country: ${result?.country}');
+      debugPrint('║   province: ${result?.province}');
+      debugPrint('║   city: ${result?.city}');
+      debugPrint('║   district: ${result?.district}');
+      debugPrint('║   adcode: ${result?.adcode}');
+      debugPrint('║   citycode: ${result?.citycode}');
+      debugPrint('║   street: ${result?.street}');
+      debugPrint('║   streetNumber: ${result?.streetNumber}');
+      debugPrint('║   township: ${result?.township}');
+      debugPrint('║   towncode: ${result?.towncode}');
+      debugPrint('║   building: ${result?.building}');
+      debugPrint('║   neighborhood: ${result?.neighborhood}');
+      debugPrint('║   pois: ${result?.pois.length ?? 0} 个');
+      debugPrint('╚══════════════════════════════════════════════════════════════');
+      debugPrint('');
 
       if (location != null) {
         final name = poi?.name ?? result?.address ?? '';

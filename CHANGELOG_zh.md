@@ -1,5 +1,16 @@
 [English](./CHANGELOG.md)
 
+## 0.0.2
+
+* `Location` 和 `ReGeocodeResult` 新增完整地址字段：
+  - `adcode` - 行政区编码
+  - `citycode` - 城市编码
+  - `township` - 乡镇/街道名称
+  - `towncode` - 乡镇编码
+  - `building` - 建筑物名称
+  - `neighborhood` - 社区名称
+  - `street` / `streetNumber` - 街道信息（Location）
+
 ## 0.0.1
 
 * 🎉 首次发布

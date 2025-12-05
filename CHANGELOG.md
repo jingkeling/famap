@@ -1,5 +1,16 @@
 [中文](./CHANGELOG_zh.md)
 
+## 0.0.2
+
+* Add complete address fields to `Location` and `ReGeocodeResult`:
+  - `adcode` - Administrative division code
+  - `citycode` - City code
+  - `township` - Township/Street name
+  - `towncode` - Township code
+  - `building` - Building name
+  - `neighborhood` - Neighborhood name
+  - `street` / `streetNumber` - Street info (for Location)
+
 ## 0.0.1
 
 * 🎉 Initial release
