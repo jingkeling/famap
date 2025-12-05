@@ -103,7 +103,10 @@ class FamapPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                                 "country" to location.country,
                                 "province" to location.province,
                                 "city" to location.city,
-                                "district" to location.district
+                                "district" to location.district,
+                                "adcode" to location.adCode,
+                                "street" to location.street,
+                                "streetNumber" to location.streetNum
                             )
                             result.success(locationMap)
                         } else {
@@ -157,8 +160,14 @@ class FamapPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                                 "province" to address.province,
                                 "city" to address.city,
                                 "district" to address.district,
+                                "adcode" to address.adCode,
+                                "citycode" to address.cityCode,
                                 "street" to address.streetNumber?.street,
                                 "streetNumber" to address.streetNumber?.number,
+                                "township" to address.township,
+                                "towncode" to address.towncode,
+                                "building" to address.building,
+                                "neighborhood" to address.neighborhood,
                                 "pois" to pois
                             )
                             result.success(resultMap)

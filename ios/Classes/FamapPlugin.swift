@@ -78,6 +78,9 @@ public class FamapPlugin: NSObject, FlutterPlugin {
                     locationMap["province"] = reGeocode.province
                     locationMap["city"] = reGeocode.city
                     locationMap["district"] = reGeocode.district
+                    locationMap["adcode"] = reGeocode.adcode
+                    locationMap["street"] = reGeocode.street
+                    locationMap["streetNumber"] = reGeocode.number
                 }
                 
                 result(locationMap)
@@ -143,8 +146,14 @@ extension FamapPlugin: AMapSearchDelegate {
                 "province": address?.province ?? "",
                 "city": address?.city ?? "",
                 "district": address?.district ?? "",
+                "adcode": address?.adcode ?? "",
+                "citycode": address?.citycode ?? "",
                 "street": address?.streetNumber?.street ?? "",
                 "streetNumber": address?.streetNumber?.number ?? "",
+                "township": address?.township ?? "",
+                "towncode": address?.towncode ?? "",
+                "building": address?.building ?? "",
+                "neighborhood": address?.neighborhood ?? "",
                 "pois": pois
             ]
             

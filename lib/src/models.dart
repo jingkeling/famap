@@ -53,6 +53,9 @@ class Location {
   final String? province;
   final String? city;
   final String? district;
+  final String? adcode;
+  final String? street;
+  final String? streetNumber;
 
   const Location({
     required this.latitude,
@@ -63,6 +66,9 @@ class Location {
     this.province,
     this.city,
     this.district,
+    this.adcode,
+    this.street,
+    this.streetNumber,
   });
 
   LatLng get latLng => LatLng(latitude, longitude);
@@ -76,10 +82,13 @@ class Location {
     province: map['province'] as String?,
     city: map['city'] as String?,
     district: map['district'] as String?,
+    adcode: map['adcode'] as String?,
+    street: map['street'] as String?,
+    streetNumber: map['streetNumber'] as String?,
   );
 
   @override
-  String toString() => 'Location(lat: $latitude, lng: $longitude, accuracy: $accuracy, address: $address)';
+  String toString() => 'Location(lat: $latitude, lng: $longitude, accuracy: $accuracy, address: $address, adcode: $adcode)';
 }
 
 /// POI 信息
@@ -113,8 +122,14 @@ class ReGeocodeResult {
   final String? province;
   final String? city;
   final String? district;
+  final String? adcode;
+  final String? citycode;
   final String? street;
   final String? streetNumber;
+  final String? township;
+  final String? towncode;
+  final String? building;
+  final String? neighborhood;
   final List<Poi> pois;
 
   const ReGeocodeResult({
@@ -123,8 +138,14 @@ class ReGeocodeResult {
     this.province,
     this.city,
     this.district,
+    this.adcode,
+    this.citycode,
     this.street,
     this.streetNumber,
+    this.township,
+    this.towncode,
+    this.building,
+    this.neighborhood,
     this.pois = const [],
   });
 
@@ -138,12 +159,18 @@ class ReGeocodeResult {
       province: map['province'] as String?,
       city: map['city'] as String?,
       district: map['district'] as String?,
+      adcode: map['adcode'] as String?,
+      citycode: map['citycode'] as String?,
       street: map['street'] as String?,
       streetNumber: map['streetNumber'] as String?,
+      township: map['township'] as String?,
+      towncode: map['towncode'] as String?,
+      building: map['building'] as String?,
+      neighborhood: map['neighborhood'] as String?,
       pois: pois,
     );
   }
 
   @override
-  String toString() => 'ReGeocodeResult(address: $address, pois: ${pois.length})';
+  String toString() => 'ReGeocodeResult(address: $address, adcode: $adcode, pois: ${pois.length})';
 }
