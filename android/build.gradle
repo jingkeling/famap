@@ -45,6 +45,8 @@ android {
 
     defaultConfig {
         minSdk = 24
+        // 提供 ProGuard 规则给使用此插件的应用
+        consumerProguardFiles("proguard-rules.pro")
     }
 
     dependencies {

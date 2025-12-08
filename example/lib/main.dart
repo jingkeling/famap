@@ -7,7 +7,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // 初始化高德地图 SDK
-  await Famap.init(androidKey: 'YOUR_ANDROID_KEY', iosKey: 'YOUR_IOS_KEY');
+  await Famap.init(androidKey: '796bf8126b1109a53801c75b574cd4d7', iosKey: 'YOUR_IOS_KEY');
 
   runApp(const MyApp());
 }

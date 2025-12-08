@@ -35,6 +35,8 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            // ProGuard 规则由插件库通过 consumerProguardFiles 自动提供
+            // 如果需要额外的规则，可以在这里添加 proguardFiles("proguard-rules.pro")
         }
     }
 }
