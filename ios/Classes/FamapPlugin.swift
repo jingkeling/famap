@@ -3,6 +3,7 @@ import UIKit
 import AMapFoundationKit
 import AMapLocationKit
 import AMapSearchKit
+import MAMapKit
 
 public class FamapPlugin: NSObject, FlutterPlugin {
     private var locationManager: AMapLocationManager?
