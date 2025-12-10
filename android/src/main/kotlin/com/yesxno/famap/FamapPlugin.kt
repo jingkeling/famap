@@ -150,7 +150,7 @@ class FamapPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                                         "latitude" to poi.latLonPoint.latitude,
                                         "longitude" to poi.latLonPoint.longitude
                                     ),
-                                    "distance" to poi.distance
+                                    "distance" to poi.distance.toDouble()
                                 )
                             } ?: emptyList()
 

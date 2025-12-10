@@ -98,7 +98,7 @@ class Poi {
   final String? type;
   final String? address;
   final LatLng location;
-  final int? distance; // 距离（米）
+  final double? distance; // 距离（米）
 
   const Poi({required this.id, required this.name, this.type, this.address, required this.location, this.distance});
 
@@ -108,7 +108,7 @@ class Poi {
     type: map['type'] as String?,
     address: map['address'] as String?,
     location: LatLng.fromMap(map['location'] as Map<dynamic, dynamic>),
-    distance: map['distance'] as int?,
+    distance: (map['distance'] as num?)?.toDouble(),
   );
 
   @override
