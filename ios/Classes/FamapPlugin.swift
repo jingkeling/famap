@@ -9,6 +9,8 @@ public class FamapPlugin: NSObject, FlutterPlugin {
     private var locationManager: AMapLocationManager?
     private var searchAPI: AMapSearchAPI?
     private var reGeocodeResult: FlutterResult?
+    private var poiSearchResult: FlutterResult?
+    private var inputTipsResult: FlutterResult?
     
     public static func register(with registrar: FlutterPluginRegistrar) {
         let channel = FlutterMethodChannel(name: "famap", binaryMessenger: registrar.messenger())
@@ -50,6 +52,42 @@ public class FamapPlugin: NSObject, FlutterPlugin {
                 return
             }
             reGeocode(latitude: latitude, longitude: longitude, result: result)
+            
+        case "searchPoiByKeyword":
+            guard let args = call.arguments as? [String: Any],
+                  let keyword = args["keyword"] as? String else {
+                result(FlutterError(code: "INVALID_PARAMS", message: "keyword is required", details: nil))
+                return
+            }
+            let city = args["city"] as? String
+            let types = args["types"] as? String
+            let page = args["page"] as? Int ?? 1
+            let pageSize = args["pageSize"] as? Int ?? 20
+            searchPoiByKeyword(keyword: keyword, city: city, types: types, page: page, pageSize: pageSize, result: result)
+            
+        case "searchPoiAround":
+            guard let args = call.arguments as? [String: Any],
+                  let latitude = args["latitude"] as? Double,
+                  let longitude = args["longitude"] as? Double else {
+                result(FlutterError(code: "INVALID_PARAMS", message: "latitude and longitude are required", details: nil))
+                return
+            }
+            let keyword = args["keyword"] as? String
+            let radius = args["radius"] as? Int ?? 3000
+            let types = args["types"] as? String
+            let page = args["page"] as? Int ?? 1
+            let pageSize = args["pageSize"] as? Int ?? 20
+            searchPoiAround(keyword: keyword, latitude: latitude, longitude: longitude, radius: radius, types: types, page: page, pageSize: pageSize, result: result)
+            
+        case "searchInputTips":
+            guard let args = call.arguments as? [String: Any],
+                  let keyword = args["keyword"] as? String else {
+                result(FlutterError(code: "INVALID_PARAMS", message: "keyword is required", details: nil))
+                return
+            }
+            let city = args["city"] as? String
+            let types = args["types"] as? String
+            searchInputTips(keyword: keyword, city: city, types: types, result: result)
             
         default:
             result(FlutterMethodNotImplemented)
@@ -168,11 +206,75 @@ extension FamapPlugin: AMapSearchDelegate {
     }
     
     public func aMapSearchRequest(_ request: Any!, didFailWithError error: Error!) {
+        let nsError = error as NSError
         if let result = reGeocodeResult {
-            let nsError = error as NSError
             result(FlutterError(code: "REGEOCODE_ERROR", message: "ReGeocode error: \(nsError.code) - \(nsError.localizedDescription)", details: nil))
+            reGeocodeResult = nil
         }
-        reGeocodeResult = nil
+        if let result = poiSearchResult {
+            result(FlutterError(code: "POI_SEARCH_ERROR", message: "POI search error: \(nsError.code) - \(nsError.localizedDescription)", details: nil))
+            poiSearchResult = nil
+        }
+        if let result = inputTipsResult {
+            result(FlutterError(code: "INPUT_TIPS_ERROR", message: "Input tips error: \(nsError.code) - \(nsError.localizedDescription)", details: nil))
+            inputTipsResult = nil
+        }
         searchAPI = nil
+    }
+    
+    private func searchPoiByKeyword(keyword: String, city: String?, types: String?, page: Int, pageSize: Int, result: @escaping FlutterResult) {
+        searchAPI = AMapSearchAPI()
+        searchAPI?.delegate = self
+        poiSearchResult = result
+        
+        let request = AMapPOIKeywordsSearchRequest()
+        request.keywords = keyword
+        if let city = city {
+            request.city = city
+        }
+        if let types = types {
+            request.types = types
+        }
+        request.page = page
+        request.offset = pageSize
+        
+        searchAPI?.aMapPOIKeywordsSearch(request)
+    }
+    
+    private func searchPoiAround(keyword: String?, latitude: Double, longitude: Double, radius: Int, types: String?, page: Int, pageSize: Int, result: @escaping FlutterResult) {
+        searchAPI = AMapSearchAPI()
+        searchAPI?.delegate = self
+        poiSearchResult = result
+        
+        let request = AMapPOIAroundSearchRequest()
+        if let keyword = keyword {
+            request.keywords = keyword
+        }
+        request.location = AMapGeoPoint.location(withLatitude: CGFloat(latitude), longitude: CGFloat(longitude))
+        request.radius = radius
+        if let types = types {
+            request.types = types
+        }
+        request.page = page
+        request.offset = pageSize
+        
+        searchAPI?.aMapPOIAroundSearch(request)
+    }
+    
+    private func searchInputTips(keyword: String, city: String?, types: String?, result: @escaping FlutterResult) {
+        searchAPI = AMapSearchAPI()
+        searchAPI?.delegate = self
+        inputTipsResult = result
+        
+        let request = AMapInputTipsSearchRequest()
+        request.keywords = keyword
+        if let city = city {
+            request.city = city
+        }
+        if let types = types {
+            request.types = types
+        }
+        
+        searchAPI?.aMapInputTipsSearch(request)
     }
 }

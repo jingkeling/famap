@@ -31,4 +31,56 @@ class MethodChannelFamap extends FamapPlatform {
     if (result == null) return null;
     return ReGeocodeResult.fromMap(result);
   }
+
+  @override
+  Future<PoiSearchResult?> searchPoiByKeyword({
+    required String keyword,
+    String? city,
+    String? types,
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    final result = await methodChannel.invokeMethod<Map<dynamic, dynamic>>('searchPoiByKeyword', {
+      'keyword': keyword,
+      'city': city,
+      'types': types,
+      'page': page,
+      'pageSize': pageSize,
+    });
+    if (result == null) return null;
+    return PoiSearchResult.fromMap(result);
+  }
+
+  @override
+  Future<PoiSearchResult?> searchPoiAround({
+    String? keyword,
+    required LatLng location,
+    int radius = 3000,
+    String? types,
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    final result = await methodChannel.invokeMethod<Map<dynamic, dynamic>>('searchPoiAround', {
+      'keyword': keyword,
+      'latitude': location.latitude,
+      'longitude': location.longitude,
+      'radius': radius,
+      'types': types,
+      'page': page,
+      'pageSize': pageSize,
+    });
+    if (result == null) return null;
+    return PoiSearchResult.fromMap(result);
+  }
+
+  @override
+  Future<List<InputTip>> searchInputTips({required String keyword, String? city, String? types}) async {
+    final result = await methodChannel.invokeMethod<List<dynamic>>('searchInputTips', {
+      'keyword': keyword,
+      'city': city,
+      'types': types,
+    });
+    if (result == null) return [];
+    return result.map((e) => InputTip.fromMap(e as Map<dynamic, dynamic>)).toList();
+  }
 }

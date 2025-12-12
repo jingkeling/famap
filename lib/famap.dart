@@ -33,4 +33,59 @@ class Famap {
   static Future<ReGeocodeResult?> reGeocode(LatLng location) {
     return FamapPlatform.instance.reGeocode(location);
   }
+
+  /// POI 关键字搜索
+  ///
+  /// [keyword] 搜索关键字
+  /// [city] 城市名称或城市编码（可选）
+  /// [types] POI 类型（可选）
+  /// [page] 页码，从1开始
+  /// [pageSize] 每页记录数，最大50
+  /// 返回 [PoiSearchResult] 对象，包含 POI 列表和分页信息
+  static Future<PoiSearchResult?> searchPoiByKeyword({
+    required String keyword,
+    String? city,
+    String? types,
+    int page = 1,
+    int pageSize = 20,
+  }) {
+    return FamapPlatform.instance.searchPoiByKeyword(keyword: keyword, city: city, types: types, page: page, pageSize: pageSize);
+  }
+
+  /// POI 周边搜索
+  ///
+  /// [keyword] 搜索关键字（可选）
+  /// [location] 中心点坐标
+  /// [radius] 搜索半径（米），最大50000
+  /// [types] POI 类型（可选）
+  /// [page] 页码，从1开始
+  /// [pageSize] 每页记录数，最大50
+  /// 返回 [PoiSearchResult] 对象，包含 POI 列表和分页信息
+  static Future<PoiSearchResult?> searchPoiAround({
+    String? keyword,
+    required LatLng location,
+    int radius = 3000,
+    String? types,
+    int page = 1,
+    int pageSize = 20,
+  }) {
+    return FamapPlatform.instance.searchPoiAround(
+      keyword: keyword,
+      location: location,
+      radius: radius,
+      types: types,
+      page: page,
+      pageSize: pageSize,
+    );
+  }
+
+  /// 输入提示搜索
+  ///
+  /// [keyword] 搜索关键字
+  /// [city] 城市名称或城市编码（可选）
+  /// [types] POI 类型（可选）
+  /// 返回 [InputTip] 列表，用于搜索输入提示
+  static Future<List<InputTip>> searchInputTips({required String keyword, String? city, String? types}) {
+    return FamapPlatform.instance.searchInputTips(keyword: keyword, city: city, types: types);
+  }
 }

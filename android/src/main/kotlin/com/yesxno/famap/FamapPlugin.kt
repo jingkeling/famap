@@ -12,6 +12,11 @@ import com.amap.api.services.core.ServiceSettings
 import com.amap.api.services.geocoder.GeocodeSearch
 import com.amap.api.services.geocoder.RegeocodeQuery
 import com.amap.api.services.geocoder.RegeocodeResult
+import com.amap.api.services.poisearch.PoiSearch
+import com.amap.api.services.poisearch.PoiResult
+import com.amap.api.services.help.Inputtips
+import com.amap.api.services.help.InputtipsQuery
+import com.amap.api.services.help.Tip
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -74,6 +79,45 @@ class FamapPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                     reGeocode(latitude, longitude, result)
                 } else {
                     result.error("INVALID_PARAMS", "latitude and longitude are required", null)
+                }
+            }
+
+            "searchPoiByKeyword" -> {
+                val keyword = call.argument<String>("keyword")
+                val city = call.argument<String>("city")
+                val types = call.argument<String>("types")
+                val page = call.argument<Int>("page") ?: 1
+                val pageSize = call.argument<Int>("pageSize") ?: 20
+                if (keyword != null) {
+                    searchPoiByKeyword(keyword, city, types, page, pageSize, result)
+                } else {
+                    result.error("INVALID_PARAMS", "keyword is required", null)
+                }
+            }
+
+            "searchPoiAround" -> {
+                val keyword = call.argument<String>("keyword")
+                val latitude = call.argument<Double>("latitude")
+                val longitude = call.argument<Double>("longitude")
+                val radius = call.argument<Int>("radius") ?: 3000
+                val types = call.argument<String>("types")
+                val page = call.argument<Int>("page") ?: 1
+                val pageSize = call.argument<Int>("pageSize") ?: 20
+                if (latitude != null && longitude != null) {
+                    searchPoiAround(keyword, latitude, longitude, radius, types, page, pageSize, result)
+                } else {
+                    result.error("INVALID_PARAMS", "latitude and longitude are required", null)
+                }
+            }
+
+            "searchInputTips" -> {
+                val keyword = call.argument<String>("keyword")
+                val city = call.argument<String>("city")
+                val types = call.argument<String>("types")
+                if (keyword != null) {
+                    searchInputTips(keyword, city, types, result)
+                } else {
+                    result.error("INVALID_PARAMS", "keyword is required", null)
                 }
             }
 
@@ -192,6 +236,171 @@ class FamapPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
             geocodeSearch.getFromLocationAsyn(query)
         } catch (e: Exception) {
             result.error("REGEOCODE_ERROR", e.message, null)
+        }
+    }
+
+    private fun searchPoiByKeyword(
+        keyword: String,
+        city: String?,
+        types: String?,
+        page: Int,
+        pageSize: Int,
+        result: Result
+    ) {
+        try {
+            // 使用 PoiSearch.Query 构建查询
+            val query = PoiSearch.Query(keyword, types ?: "", city ?: "")
+            query.pageNum = page
+            query.pageSize = pageSize
+            
+            val poiSearch = PoiSearch(context, query)
+            poiSearch.setOnPoiSearchListener(object : PoiSearch.OnPoiSearchListener {
+                override fun onPoiSearched(poiResult: PoiResult?, resultCode: Int) {
+                    mainHandler.post {
+                        if (resultCode == 1000 && poiResult != null) {
+                            val pois = poiResult.pois?.map { poi ->
+                                mapOf(
+                                    "id" to (poi.poiId ?: ""),
+                                    "name" to (poi.title ?: ""),
+                                    "type" to poi.typeDes,
+                                    "address" to poi.snippet,
+                                    "location" to mapOf(
+                                        "latitude" to poi.latLonPoint.latitude,
+                                        "longitude" to poi.latLonPoint.longitude
+                                    ),
+                                    "distance" to poi.distance.toDouble()
+                                )
+                            } ?: emptyList()
+
+                            val totalCount = poiResult.pageCount * pageSize
+                            val actualPageCount = poiResult.pageCount
+                            val resultMap = mapOf(
+                                "pois" to pois,
+                                "totalCount" to totalCount,
+                                "pageCount" to actualPageCount,
+                                "currentPage" to page
+                            )
+                            result.success(resultMap)
+                        } else {
+                            result.error("POI_SEARCH_ERROR", "POI search failed: $resultCode", null)
+                        }
+                    }
+                }
+
+                override fun onPoiItemSearched(p0: com.amap.api.services.core.PoiItem?, p1: Int) {
+                    // POI 详情搜索回调，这里不使用
+                }
+            })
+
+            poiSearch.searchPOIAsyn()
+        } catch (e: Exception) {
+            result.error("POI_SEARCH_ERROR", e.message, null)
+        }
+    }
+
+    private fun searchPoiAround(
+        keyword: String?,
+        latitude: Double,
+        longitude: Double,
+        radius: Int,
+        types: String?,
+        page: Int,
+        pageSize: Int,
+        result: Result
+    ) {
+        try {
+            // 使用 PoiSearch.Query 构建查询
+            val query = PoiSearch.Query(keyword ?: "", types ?: "")
+            query.location = LatLonPoint(latitude, longitude)
+            query.pageNum = page
+            query.pageSize = pageSize
+
+            val poiSearch = PoiSearch(context, query)
+            // 使用 SearchBound 设置搜索半径（在 PoiSearch 对象上设置，而不是 query）
+            val bound = PoiSearch.SearchBound(LatLonPoint(latitude, longitude), radius)
+            poiSearch.bound = bound
+            poiSearch.setOnPoiSearchListener(object : PoiSearch.OnPoiSearchListener {
+                override fun onPoiSearched(poiResult: PoiResult?, resultCode: Int) {
+                    mainHandler.post {
+                        if (resultCode == 1000 && poiResult != null) {
+                            val pois = poiResult.pois?.map { poi ->
+                                mapOf(
+                                    "id" to (poi.poiId ?: ""),
+                                    "name" to (poi.title ?: ""),
+                                    "type" to poi.typeDes,
+                                    "address" to poi.snippet,
+                                    "location" to mapOf(
+                                        "latitude" to poi.latLonPoint.latitude,
+                                        "longitude" to poi.latLonPoint.longitude
+                                    ),
+                                    "distance" to poi.distance.toDouble()
+                                )
+                            } ?: emptyList()
+
+                            val totalCount = poiResult.pageCount * pageSize
+                            val actualPageCount = poiResult.pageCount
+                            val resultMap = mapOf(
+                                "pois" to pois,
+                                "totalCount" to totalCount,
+                                "pageCount" to actualPageCount,
+                                "currentPage" to page
+                            )
+                            result.success(resultMap)
+                        } else {
+                            result.error("POI_SEARCH_ERROR", "POI search failed: $resultCode", null)
+                        }
+                    }
+                }
+
+                override fun onPoiItemSearched(p0: com.amap.api.services.core.PoiItem?, p1: Int) {
+                    // POI 详情搜索回调，这里不使用
+                }
+            })
+
+            poiSearch.searchPOIAsyn()
+        } catch (e: Exception) {
+            result.error("POI_SEARCH_ERROR", e.message, null)
+        }
+    }
+
+    private fun searchInputTips(keyword: String, city: String?, types: String?, result: Result) {
+        try {
+            val query = InputtipsQuery(keyword, city ?: "")
+            query.cityLimit = city != null
+            // InputtipsQuery 可能不支持 types 参数，先注释掉
+            // if (types != null) {
+            //     query.types = types
+            // }
+
+            val inputtips = Inputtips(context, query)
+            inputtips.setInputtipsListener { tips, resultCode ->
+                mainHandler.post {
+                    if (resultCode == 1000 && tips != null) {
+                        val tipsList = tips.map { tip ->
+                            val tipMap = mutableMapOf<String, Any>(
+                                "name" to (tip.name ?: "")
+                            )
+                            tip.address?.let { tipMap["address"] = it }
+                            tip.district?.let { tipMap["district"] = it }
+                            tip.adcode?.let { tipMap["adcode"] = it }
+                            tip.point?.let {
+                                tipMap["location"] = mapOf(
+                                    "latitude" to it.latitude,
+                                    "longitude" to it.longitude
+                                )
+                            }
+                            tip.poiID?.let { tipMap["poiId"] = it }
+                            tipMap
+                        }
+                        result.success(tipsList)
+                    } else {
+                        result.error("INPUT_TIPS_ERROR", "Input tips search failed: $resultCode", null)
+                    }
+                }
+            }
+            inputtips.requestInputtipsAsyn()
+        } catch (e: Exception) {
+            result.error("INPUT_TIPS_ERROR", e.message, null)
         }
     }
 

@@ -174,3 +174,59 @@ class ReGeocodeResult {
   @override
   String toString() => 'ReGeocodeResult(address: $address, adcode: $adcode, pois: ${pois.length})';
 }
+
+/// POI 搜索结果
+class PoiSearchResult {
+  final List<Poi> pois;
+  final int totalCount;
+  final int pageCount;
+  final int currentPage;
+
+  const PoiSearchResult({this.pois = const [], this.totalCount = 0, this.pageCount = 0, this.currentPage = 0});
+
+  factory PoiSearchResult.fromMap(Map<dynamic, dynamic> map) {
+    final poisList = map['pois'] as List<dynamic>?;
+    final pois = poisList?.map((e) => Poi.fromMap(e as Map<dynamic, dynamic>)).toList() ?? [];
+
+    return PoiSearchResult(
+      pois: pois,
+      totalCount: map['totalCount'] as int? ?? 0,
+      pageCount: map['pageCount'] as int? ?? 0,
+      currentPage: map['currentPage'] as int? ?? 0,
+    );
+  }
+
+  @override
+  String toString() => 'PoiSearchResult(pois: ${pois.length}, totalCount: $totalCount)';
+}
+
+/// 输入提示结果
+class InputTip {
+  final String name;
+  final String? address;
+  final String? district;
+  final String? adcode;
+  final LatLng? location;
+  final String? poiId;
+
+  const InputTip({required this.name, this.address, this.district, this.adcode, this.location, this.poiId});
+
+  factory InputTip.fromMap(Map<dynamic, dynamic> map) {
+    LatLng? location;
+    if (map['location'] != null) {
+      location = LatLng.fromMap(map['location'] as Map<dynamic, dynamic>);
+    }
+
+    return InputTip(
+      name: map['name'] as String? ?? '',
+      address: map['address'] as String?,
+      district: map['district'] as String?,
+      adcode: map['adcode'] as String?,
+      location: location,
+      poiId: map['poiId'] as String?,
+    );
+  }
+
+  @override
+  String toString() => 'InputTip(name: $name, address: $address)';
+}

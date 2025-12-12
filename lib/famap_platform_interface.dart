@@ -31,4 +31,49 @@ abstract class FamapPlatform extends PlatformInterface {
   Future<ReGeocodeResult?> reGeocode(LatLng location) {
     throw UnimplementedError('reGeocode() has not been implemented.');
   }
+
+  /// POI 关键字搜索
+  ///
+  /// [keyword] 搜索关键字
+  /// [city] 城市名称或城市编码（可选）
+  /// [types] POI 类型（可选）
+  /// [page] 页码，从1开始
+  /// [pageSize] 每页记录数，最大50
+  Future<PoiSearchResult?> searchPoiByKeyword({
+    required String keyword,
+    String? city,
+    String? types,
+    int page = 1,
+    int pageSize = 20,
+  }) {
+    throw UnimplementedError('searchPoiByKeyword() has not been implemented.');
+  }
+
+  /// POI 周边搜索
+  ///
+  /// [keyword] 搜索关键字（可选）
+  /// [location] 中心点坐标
+  /// [radius] 搜索半径（米），最大50000
+  /// [types] POI 类型（可选）
+  /// [page] 页码，从1开始
+  /// [pageSize] 每页记录数，最大50
+  Future<PoiSearchResult?> searchPoiAround({
+    String? keyword,
+    required LatLng location,
+    int radius = 3000,
+    String? types,
+    int page = 1,
+    int pageSize = 20,
+  }) {
+    throw UnimplementedError('searchPoiAround() has not been implemented.');
+  }
+
+  /// 输入提示搜索
+  ///
+  /// [keyword] 搜索关键字
+  /// [city] 城市名称或城市编码（可选）
+  /// [types] POI 类型（可选）
+  Future<List<InputTip>> searchInputTips({required String keyword, String? city, String? types}) {
+    throw UnimplementedError('searchInputTips() has not been implemented.');
+  }
 }

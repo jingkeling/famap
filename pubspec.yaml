@@ -1,6 +1,6 @@
 name: famap
-description: "高德地图 Flutter 插件，支持地图显示、定位、逆地理编码等功能。基于高德原生 iOS 和 Android SDK 封装。"
-version: 0.0.3
+description: "高德地图 Flutter 插件，支持地图显示、定位、逆地理编码、POI 搜索等功能。基于高德原生 iOS 和 Android SDK 封装。"
+version: 0.0.6
 homepage: https://github.com/yesxno/famap
 repository: https://github.com/yesxno/famap
 issue_tracker: https://github.com/yesxno/famap/issues

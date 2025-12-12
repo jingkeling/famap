@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:famap/famap.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'search_address_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // 初始化高德地图 SDK
-  await Famap.init(androidKey: '796bf8126b1109a53801c75b574cd4d7', iosKey: 'YOUR_IOS_KEY');
+  await Famap.init(androidKey: '796bf8126b1109a53801c75b574cd4d7', iosKey: '9ba804655b58f36685d9610076e0b6fc');
 
   runApp(const MyApp());
 }
@@ -236,167 +237,220 @@ class MapPage extends HookWidget {
       }
     }
 
+    // 跳转到搜索地址页
+    Future<void> navigateToSearch() async {
+      final result = await Navigator.of(context).push<Poi>(MaterialPageRoute(builder: (context) => const SearchAddressPage()));
+
+      if (result != null) {
+        // 如果返回了选中的 POI，移动地图到该位置
+        final currentPosition = await mapController.value?.getCameraPosition();
+        final currentZoom = currentPosition?.zoom ?? 16.0;
+        await mapController.value?.moveCamera(
+          CameraPosition(target: result.location, zoom: currentZoom),
+          animated: true,
+          duration: 300,
+        );
+        // 触发逆地理编码
+        doReGeocode(result.location, currentZoom);
+      }
+    }
+
     return Scaffold(
       appBar: AppBar(title: const Text('高德地图示例'), backgroundColor: Theme.of(context).colorScheme.inversePrimary),
-      body: Stack(
+      body: Column(
         children: [
-          // 地图视图
-          AMapView(
-            initialCameraPosition: _initialPosition,
-            myLocationEnabled: true,
-            zoomControlsEnabled: false,
-            compassEnabled: false,
-            scaleControlsEnabled: true,
-            onMapCreated: (controller) {
-              mapController.value = controller;
-            },
-            onCameraMoveStart: () {
-              // 如果是吸附触发的移动，不清除状态
-              if (isSnapping.value) return;
-
-              isMoving.value = true;
-              selectedPoi.value = null;
-              mapController.value?.clearPoiMarkers();
-            },
-            onCameraIdle: (position) {
-              // 如果是吸附触发的移动，不再查询
-              if (isSnapping.value) {
-                isSnapping.value = false;
-                return;
-              }
-
-              isMoving.value = false;
-              selectedLocation.value = position.target;
-              doReGeocode(position.target, position.zoom);
-            },
-          ),
-
-          // 大头针 - 固定在地图中央
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 36),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                transform: Matrix4.translationValues(0, isMoving.value ? -10 : 0, 0),
-                child: const Icon(Icons.location_pin, size: 48, color: Colors.red),
+          // 搜索栏
+          Container(
+            margin: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: const Color(0xFFF5F5F5), borderRadius: BorderRadius.circular(8)),
+            child: InkWell(
+              onTap: navigateToSearch,
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: Row(
+                  children: [
+                    const Icon(Icons.search, size: 20, color: Color(0xFF969C9B)),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text('搜索大厦/写字楼等', style: TextStyle(fontSize: 15, color: Color(0xFF969C9B))),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
+          // 地图和其他内容
+          Expanded(
+            child: Stack(
+              children: [
+                // 地图视图
+                AMapView(
+                  initialCameraPosition: _initialPosition,
+                  myLocationEnabled: true,
+                  zoomControlsEnabled: false,
+                  compassEnabled: false,
+                  scaleControlsEnabled: true,
+                  onMapCreated: (controller) {
+                    mapController.value = controller;
+                  },
+                  onCameraMoveStart: () {
+                    // 如果是吸附触发的移动，不清除状态
+                    if (isSnapping.value) return;
 
-          // 加载指示器
-          if (isSearching.value)
-            const Center(
-              child: Padding(
-                padding: .only(top: 60),
-                child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
-              ),
-            ),
+                    isMoving.value = true;
+                    selectedPoi.value = null;
+                    mapController.value?.clearPoiMarkers();
+                  },
+                  onCameraIdle: (position) {
+                    // 如果是吸附触发的移动，不再查询
+                    if (isSnapping.value) {
+                      isSnapping.value = false;
+                      return;
+                    }
 
-          // 定位按钮 - 右上角
-          Positioned(
-            right: 16,
-            top: 16,
-            child: FloatingActionButton.small(
-              onPressed: isLocating.value ? null : getLocation,
-              backgroundColor: Colors.white,
-              child: isLocating.value
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.my_location, color: Colors.blue),
-            ),
-          ),
+                    isMoving.value = false;
+                    selectedLocation.value = position.target;
+                    doReGeocode(position.target, position.zoom);
+                  },
+                ),
 
-          // 底部信息卡片
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 16,
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: .circular(12),
-                boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, 2))],
-              ),
-              clipBehavior: .antiAlias,
-              child: Column(
-                mainAxisSize: .min,
-                children: [
-                  // 附近 POI 列表
-                  if (reGeocodeResult.value?.pois.isNotEmpty == true)
-                    SizedBox(
-                      height: 180,
-                      child: ListView.separated(
-                        padding: .zero,
-                        itemCount: reGeocodeResult.value!.pois.length,
-                        separatorBuilder: (_, _) =>
-                            Container(height: 0.5, margin: const .symmetric(horizontal: 16), color: const Color(0xFFE5E5E5)),
-                        itemBuilder: (context, index) {
-                          final poi = reGeocodeResult.value!.pois[index];
-                          final isSelected = selectedPoi.value?.id == poi.id;
-                          return InkWell(
-                            onTap: () => selectPoi(poi),
-                            child: Container(
-                              padding: const .symmetric(horizontal: 16, vertical: 12),
-                              color: isSelected ? const Color(0xFFF5F5F5) : Colors.white,
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                // 大头针 - 固定在地图中央
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 36),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 150),
+                      transform: Matrix4.translationValues(0, isMoving.value ? -10 : 0, 0),
+                      child: const Icon(Icons.location_pin, size: 48, color: Colors.red),
+                    ),
+                  ),
+                ),
+
+                // 加载指示器
+                if (isSearching.value)
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.only(top: 60),
+                      child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                    ),
+                  ),
+
+                // 定位按钮 - 右上角
+                Positioned(
+                  right: 16,
+                  top: 16,
+                  child: FloatingActionButton.small(
+                    onPressed: isLocating.value ? null : getLocation,
+                    backgroundColor: Colors.white,
+                    child: isLocating.value
+                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.my_location, color: Colors.blue),
+                  ),
+                ),
+
+                // 底部信息卡片
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 16,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, 2))],
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // 附近 POI 列表
+                        if (reGeocodeResult.value?.pois.isNotEmpty == true)
+                          SizedBox(
+                            height: 180,
+                            child: ListView.separated(
+                              padding: EdgeInsets.zero,
+                              itemCount: reGeocodeResult.value!.pois.length,
+                              separatorBuilder: (_, __) => Container(
+                                height: 0.5,
+                                margin: const EdgeInsets.symmetric(horizontal: 16),
+                                color: const Color(0xFFE5E5E5),
+                              ),
+                              itemBuilder: (context, index) {
+                                final poi = reGeocodeResult.value!.pois[index];
+                                final isSelected = selectedPoi.value?.id == poi.id;
+                                return InkWell(
+                                  onTap: () => selectPoi(poi),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                    color: isSelected ? const Color(0xFFF5F5F5) : Colors.white,
+                                    child: Row(
                                       children: [
-                                        Text(
-                                          poi.name,
-                                          maxLines: 1,
-                                          overflow: .ellipsis,
-                                          style: const TextStyle(fontSize: 15, fontWeight: .w500, color: Color(0xFF191919)),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                poi.name,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: Color(0xFF191919),
+                                                ),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                '${poi.distance ?? 0}m · ${poi.address ?? ''}',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(fontSize: 12, color: Color(0xFF969C9B)),
+                                              ),
+                                            ],
+                                          ),
                                         ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          '${poi.distance ?? 0}m · ${poi.address ?? ''}',
-                                          maxLines: 1,
-                                          overflow: .ellipsis,
-                                          style: const TextStyle(fontSize: 12, color: Color(0xFF969C9B)),
-                                        ),
+                                        if (isSelected) const Icon(Icons.check, color: Color(0xFF24BD8F), size: 20),
                                       ],
                                     ),
                                   ),
-                                  if (isSelected) const Icon(Icons.check, color: Color(0xFF24BD8F), size: 20),
-                                ],
+                                );
+                              },
+                            ),
+                          ),
+
+                        // 确认按钮
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                          child: SizedBox(
+                            width: double.infinity,
+                            height: 48,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [Color(0xFF24BD8F), Color(0xFF05A58A)],
+                                  begin: Alignment.centerLeft,
+                                  end: Alignment.centerRight,
+                                ),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: ElevatedButton(
+                                onPressed: selectedLocation.value != null ? confirmLocation : null,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.transparent,
+                                  shadowColor: Colors.transparent,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                ),
+                                child: const Text('确认位置', style: TextStyle(fontSize: 16, color: Colors.white)),
                               ),
                             ),
-                          );
-                        },
-                      ),
-                    ),
-
-                  // 确认按钮
-                  Padding(
-                    padding: const .fromLTRB(16, 12, 16, 16),
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF24BD8F), Color(0xFF05A58A)],
-                            begin: .centerLeft,
-                            end: .centerRight,
                           ),
-                          borderRadius: BorderRadius.circular(8),
                         ),
-                        child: ElevatedButton(
-                          onPressed: selectedLocation.value != null ? confirmLocation : null,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.transparent,
-                            shadowColor: Colors.transparent,
-                            shape: RoundedRectangleBorder(borderRadius: .circular(8)),
-                          ),
-                          child: const Text('确认位置', style: TextStyle(fontSize: 16, color: Colors.white)),
-                        ),
-                      ),
+                      ],
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ],
