@@ -94,7 +94,6 @@
 | 最小/最大缩放级别 | `AMap.setMinZoomLevel()` | `MAMapView.minZoomLevel` | ❌ 未实现 | - |
 | 地图旋转 | `AMap.setMapOrientation()` | `MAMapView.rotationDegree` | ❌ 未实现 | - |
 | 地图倾斜 | `AMap.setMapTilt()` | `MAMapView.cameraDegree` | ❌ 未实现 | - |
-| 地图中心点 | `AMap.setMyLocationEnabled()` | `MAMapView.showsUserLocation` | ✅ 已实现 | `AMapView.myLocationEnabled` |
 
 ### 3.4 地图控件
 
@@ -192,8 +191,8 @@
 
 | 功能 | Android API | iOS API | 插件实现状态 | 插件 API |
 |------|------------|---------|------------|---------|
-| 添加标记点 | `AMap.addMarker()` | `MAMapView.addAnnotation()` | ⚠️ 部分实现 | `AMapController.setPoiMarkers()` (仅 POI 标记) |
-| 删除标记点 | `AMap.clear()` | `MAMapView.removeAnnotation()` | ⚠️ 部分实现 | `AMapController.clearPoiMarkers()` |
+| 添加标记点 | `AMap.addMarker()` | `MAMapView.addAnnotation()` | ❌ 未实现 | - |
+| 删除标记点 | `AMap.clear()` | `MAMapView.removeAnnotation()` | ❌ 未实现 | - |
 | 自定义标记图标 | `MarkerOptions.icon()` | `MAAnnotationView.image` | ❌ 未实现 | - |
 | 标记点击事件 | `AMap.setOnMarkerClickListener()` | `MAMapViewDelegate.mapView(_:didSelect:)` | ❌ 未实现 | - |
 | 标记拖拽 | `MarkerOptions.draggable()` | `MAAnnotationView.isDraggable` | ❌ 未实现 | - |
@@ -334,7 +333,7 @@
    - 输入提示搜索 (`Famap.searchInputTips()`)
 
 5. **地图标注**
-   - POI 标记点 (`AMapController.setPoiMarkers()`, `clearPoiMarkers()`)
+   - 标记点功能未实现（可通过原生 SDK API 直接使用）
 
 ---
 

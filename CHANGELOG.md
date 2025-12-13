@@ -1,5 +1,26 @@
 [中文](./CHANGELOG_zh.md)
 
+## 0.0.8
+
+### 🗑️ Removed Features
+
+* **Removed Location Blue Dot Display** - Removed `myLocationEnabled` parameter from `AMapView`:
+  - The native location blue dot feature has been removed
+  - Users can still use `Famap.requestLocation()` to get current location and manually control the map camera
+  - This simplifies the API and reduces unnecessary features
+
+* **Removed POI Marker APIs** - Removed POI marker management APIs:
+  - **Removed: `AMapController.setPoiMarkers()`** - No longer available
+  - **Removed: `AMapController.clearPoiMarkers()`** - No longer available
+  - Native SDK marker APIs (`AMap.addMarker()`, `MAMapView.addAnnotation()`) remain available for direct use in native code
+
+### 🔧 Technical Notes
+
+* The removal of these features simplifies the plugin API
+* Native SDK APIs are still accessible for advanced use cases
+* Example code has been updated to remove auto-snap to nearest POI logic
+* All changes maintain backward compatibility with core functionality
+
 ## 0.0.7
 
 ### ⚠️ Breaking Changes

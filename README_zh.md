@@ -113,7 +113,6 @@ AMapView(
     target: LatLng(39.909187, 116.397451), // 北京天安门
     zoom: 15.0,
   ),
-  myLocationEnabled: true,
   zoomControlsEnabled: false,
   compassEnabled: false,
   scaleControlsEnabled: true,
@@ -171,22 +170,6 @@ if (result != null) {
     print('- ${poi.name} (${poi.distance}m)');
   }
 }
-```
-
-### POI 标记
-
-```dart
-// 设置 POI 标记（最多显示指定数量）
-await _mapController.setPoiMarkers(
-  [
-    LatLng(39.909187, 116.397451),
-    LatLng(39.910000, 116.398000),
-  ],
-  selectedIndex: 0, // 选中第一个
-);
-
-// 清除所有标记
-await _mapController.clearPoiMarkers();
 ```
 
 ### POI 搜索
@@ -249,7 +232,6 @@ for (final tip in tips) {
 | `onCameraMoveStart` | `VoidCallback?` | - | 相机开始移动回调 |
 | `onCameraMove` | `Function(CameraPosition)?` | - | 相机移动中回调 |
 | `onCameraIdle` | `Function(CameraPosition)?` | - | 相机停止移动回调 |
-| `myLocationEnabled` | `bool` | false | 显示定位蓝点 |
 | `zoomControlsEnabled` | `bool` | true | 显示缩放控件 |
 | `compassEnabled` | `bool` | false | 显示指南针 |
 | `scaleControlsEnabled` | `bool` | true | 显示比例尺 |
@@ -261,8 +243,6 @@ for (final tip in tips) {
 | `moveCamera(position, {animated, duration})` | 移动相机 |
 | `getCameraPosition()` | 获取当前相机位置 |
 | `setZoom(zoom, {animated})` | 设置缩放级别 |
-| `setPoiMarkers(positions, {selectedIndex})` | 设置 POI 标记 |
-| `clearPoiMarkers()` | 清除 POI 标记 |
 
 ### 数据模型
 

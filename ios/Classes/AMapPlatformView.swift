@@ -2,25 +2,9 @@ import Flutter
 import UIKit
 import MAMapKit
 
-/// POI 标记点 Annotation
-class PoiAnnotation: NSObject, MAAnnotation {
-    var coordinate: CLLocationCoordinate2D
-    var isSelected: Bool
-    
-    init(coordinate: CLLocationCoordinate2D, isSelected: Bool) {
-        self.coordinate = coordinate
-        self.isSelected = isSelected
-        super.init()
-    }
-    
-    var title: String? { nil }
-    var subtitle: String? { nil }
-}
-
 class AMapPlatformView: NSObject, FlutterPlatformView, MAMapViewDelegate {
     private let mapView: MAMapView
     private let methodChannel: FlutterMethodChannel
-    private var poiAnnotations: [PoiAnnotation] = []
     
     init(
         frame: CGRect,
@@ -58,12 +42,6 @@ class AMapPlatformView: NSObject, FlutterPlatformView, MAMapViewDelegate {
                 mapView.rotationDegree = bearing
             }
             
-            // 设置是否显示定位蓝点
-            if let myLocationEnabled = args["myLocationEnabled"] as? Bool, myLocationEnabled {
-                mapView.showsUserLocation = true
-                mapView.userTrackingMode = .follow
-            }
-            
             // 设置是否显示缩放控件 (iOS 没有原生缩放控件，忽略)
             
             // 设置是否显示指南针
@@ -90,24 +68,9 @@ class AMapPlatformView: NSObject, FlutterPlatformView, MAMapViewDelegate {
         methodChannel.invokeMethod("onCameraIdle", arguments: position)
     }
     
-    // 自定义标记视图
+    // 自定义标记视图（返回 nil 表示使用默认样式）
     func mapView(_ mapView: MAMapView!, viewFor annotation: MAAnnotation!) -> MAAnnotationView! {
-        guard let poiAnnotation = annotation as? PoiAnnotation else {
-            return nil
-        }
-        
-        let identifier = "PoiAnnotation"
-        var annotationView = mapView.dequeueReusableAnnotationView(withIdentifier: identifier)
-        
-        if annotationView == nil {
-            annotationView = MAAnnotationView(annotation: annotation, reuseIdentifier: identifier)
-        }
-        
-        annotationView?.annotation = annotation
-        annotationView?.image = createPoiMarkerImage(isSelected: poiAnnotation.isSelected)
-        annotationView?.centerOffset = CGPoint(x: 0, y: 0)
-        
-        return annotationView
+        return nil
     }
     
     private func cameraPositionToMap() -> [String: Any] {
@@ -175,68 +138,8 @@ class AMapPlatformView: NSObject, FlutterPlatformView, MAMapViewDelegate {
             mapView.setZoomLevel(CGFloat(zoom.floatValue), animated: animated)
             result(nil)
             
-        case "setPoiMarkers":
-            guard let args = call.arguments as? [String: Any],
-                  let positions = args["positions"] as? [[String: Any]] else {
-                result(FlutterError(code: "INVALID_PARAMS", message: "Positions is required", details: nil))
-                return
-            }
-            let selectedIndex = args["selectedIndex"] as? Int
-            setPoiMarkers(positions: positions, selectedIndex: selectedIndex)
-            result(nil)
-            
-        case "clearPoiMarkers":
-            clearPoiMarkers()
-            result(nil)
-            
         default:
             result(FlutterMethodNotImplemented)
-        }
-    }
-    
-    // MARK: - POI Markers
-    
-    private func setPoiMarkers(positions: [[String: Any]], selectedIndex: Int?) {
-        // 先清除旧的标记
-        clearPoiMarkers()
-        
-        for (index, pos) in positions.enumerated() {
-            guard let lat = (pos["latitude"] as? NSNumber)?.doubleValue,
-                  let lng = (pos["longitude"] as? NSNumber)?.doubleValue else {
-                continue
-            }
-            
-            let coordinate = CLLocationCoordinate2D(latitude: lat, longitude: lng)
-            let isSelected = index == selectedIndex
-            let annotation = PoiAnnotation(coordinate: coordinate, isSelected: isSelected)
-            
-            poiAnnotations.append(annotation)
-            mapView.addAnnotation(annotation)
-        }
-    }
-    
-    private func clearPoiMarkers() {
-        mapView.removeAnnotations(poiAnnotations)
-        poiAnnotations.removeAll()
-    }
-    
-    private func createPoiMarkerImage(isSelected: Bool) -> UIImage {
-        let size: CGFloat = isSelected ? 14 : 10
-        let strokeWidth: CGFloat = 2
-        let totalSize = size + strokeWidth * 2
-        
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: totalSize, height: totalSize))
-        return renderer.image { context in
-            let rect = CGRect(x: 0, y: 0, width: totalSize, height: totalSize)
-            
-            // 白色边框
-            UIColor.white.setFill()
-            context.cgContext.fillEllipse(in: rect)
-            
-            // 黑色圆点
-            UIColor.black.setFill()
-            let innerRect = CGRect(x: strokeWidth, y: strokeWidth, width: size, height: size)
-            context.cgContext.fillEllipse(in: innerRect)
         }
     }
 }

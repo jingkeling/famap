@@ -49,20 +49,4 @@ class AMapController {
   Future<void> setZoom(double zoom, {bool animated = true}) async {
     await _channel.invokeMethod('setZoom', {'zoom': zoom, 'animated': animated});
   }
-
-  /// 设置 POI 标记点（带白色边框的黑圆点）
-  ///
-  /// [positions] POI 位置列表
-  /// [selectedIndex] 当前选中的索引（可选，用于高亮显示）
-  Future<void> setPoiMarkers(List<LatLng> positions, {int? selectedIndex}) async {
-    await _channel.invokeMethod('setPoiMarkers', {
-      'positions': positions.map((p) => p.toMap()).toList(),
-      'selectedIndex': selectedIndex,
-    });
-  }
-
-  /// 清除所有 POI 标记点
-  Future<void> clearPoiMarkers() async {
-    await _channel.invokeMethod('clearPoiMarkers');
-  }
 }

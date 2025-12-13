@@ -29,9 +29,6 @@ class AMapView extends StatefulWidget {
   /// 相机停止移动回调
   final CameraPositionCallback? onCameraIdle;
 
-  /// 是否显示定位蓝点
-  final bool myLocationEnabled;
-
   /// 是否显示缩放控件
   final bool zoomControlsEnabled;
 
@@ -51,7 +48,6 @@ class AMapView extends StatefulWidget {
     this.onCameraMoveStart,
     this.onCameraMove,
     this.onCameraIdle,
-    this.myLocationEnabled = false,
     this.zoomControlsEnabled = true,
     this.compassEnabled = false,
     this.scaleControlsEnabled = true,
@@ -69,7 +65,6 @@ class _AMapViewState extends State<AMapView> {
   Widget build(BuildContext context) {
     final creationParams = <String, dynamic>{
       'initialCameraPosition': widget.initialCameraPosition.toMap(),
-      'myLocationEnabled': widget.myLocationEnabled,
       'zoomControlsEnabled': widget.zoomControlsEnabled,
       'compassEnabled': widget.compassEnabled,
       'scaleControlsEnabled': widget.scaleControlsEnabled,

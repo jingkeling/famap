@@ -113,7 +113,6 @@ AMapView(
     target: LatLng(39.909187, 116.397451), // Beijing
     zoom: 15.0,
   ),
-  myLocationEnabled: true,
   zoomControlsEnabled: false,
   compassEnabled: false,
   scaleControlsEnabled: true,
@@ -171,22 +170,6 @@ if (result != null) {
     print('- ${poi.name} (${poi.distance}m)');
   }
 }
-```
-
-### POI Markers
-
-```dart
-// Set POI markers
-await _mapController.setPoiMarkers(
-  [
-    LatLng(39.909187, 116.397451),
-    LatLng(39.910000, 116.398000),
-  ],
-  selectedIndex: 0,
-);
-
-// Clear all markers
-await _mapController.clearPoiMarkers();
 ```
 
 ### POI Search
@@ -249,7 +232,6 @@ for (final tip in tips) {
 | `onCameraMoveStart` | `VoidCallback?` | - | Camera move start callback |
 | `onCameraMove` | `Function(CameraPosition)?` | - | Camera moving callback |
 | `onCameraIdle` | `Function(CameraPosition)?` | - | Camera idle callback |
-| `myLocationEnabled` | `bool` | false | Show location blue dot |
 | `zoomControlsEnabled` | `bool` | true | Show zoom controls |
 | `compassEnabled` | `bool` | false | Show compass |
 | `scaleControlsEnabled` | `bool` | true | Show scale |
@@ -261,8 +243,6 @@ for (final tip in tips) {
 | `moveCamera(position, {animated, duration})` | Move camera |
 | `getCameraPosition()` | Get current camera position |
 | `setZoom(zoom, {animated})` | Set zoom level |
-| `setPoiMarkers(positions, {selectedIndex})` | Set POI markers |
-| `clearPoiMarkers()` | Clear POI markers |
 
 ### Data Models
 

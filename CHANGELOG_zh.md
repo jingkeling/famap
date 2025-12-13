@@ -1,5 +1,26 @@
 [English](./CHANGELOG.md)
 
+## 0.0.8
+
+### 🗑️ 移除功能
+
+* **移除定位蓝点显示** - 从 `AMapView` 中移除了 `myLocationEnabled` 参数：
+  - 原生定位蓝点功能已移除
+  - 用户仍可使用 `Famap.requestLocation()` 获取当前位置并手动控制地图相机
+  - 简化了 API，移除了不必要的功能
+
+* **移除 POI 标记点 API** - 移除了 POI 标记点管理 API：
+  - **已移除: `AMapController.setPoiMarkers()`** - 不再可用
+  - **已移除: `AMapController.clearPoiMarkers()`** - 不再可用
+  - 原生 SDK 标记 API（`AMap.addMarker()`, `MAMapView.addAnnotation()`）仍可在原生代码中直接使用
+
+### 🔧 技术说明
+
+* 移除这些功能简化了插件 API
+* 原生 SDK API 仍可用于高级用例
+* 示例代码已更新，移除了自动吸附到最近 POI 的逻辑
+* 所有更改都保持与核心功能的向后兼容性
+
 ## 0.0.7
 
 ### ⚠️ 破坏性变更

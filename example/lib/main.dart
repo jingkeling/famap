@@ -93,8 +93,6 @@ class MapPage extends HookWidget {
 
         if (result != null) {
           debugPrint('🗺️ POI count: ${result.pois.length}');
-          // 按距离排序
-          final sortedPois = List<Poi>.from(result.pois)..sort((a, b) => (a.distance ?? 999999).compareTo(b.distance ?? 999999));
 
           reGeocodeResult.value = ReGeocodeResult(
             address: result.address,
@@ -110,14 +108,8 @@ class MapPage extends HookWidget {
             towncode: result.towncode,
             building: result.building,
             neighborhood: result.neighborhood,
-            pois: sortedPois,
+            pois: result.pois,
           );
-
-          // 设置选中的 POI（最近的 POI）
-          if (sortedPois.isNotEmpty) {
-            selectedPoi.value = sortedPois.first;
-            selectedLocation.value = sortedPois.first.location;
-          }
         } else {
           debugPrint('🗺️ 逆地理编码返回 null');
         }
@@ -299,7 +291,6 @@ class MapPage extends HookWidget {
                 // 地图视图
                 AMapView(
                   initialCameraPosition: _initialPosition,
-                  myLocationEnabled: true,
                   zoomControlsEnabled: false,
                   compassEnabled: false,
                   scaleControlsEnabled: true,
