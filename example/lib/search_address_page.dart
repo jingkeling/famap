@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:famap/famap.dart';
+import 'hooks/use_debounce.dart';
 
 /// 搜索地址页面
 class SearchAddressPage extends HookWidget {
@@ -23,6 +24,7 @@ class SearchAddressPage extends HookWidget {
       isSearching.value = true;
 
       // 调用 POI 关键字搜索 API
+      debugPrint('searchPoiByKeyword: $query, ${selectedCity.value}');
       Famap.searchPoiByKeyword(keyword: query, city: selectedCity.value, page: 1, pageSize: 20)
           .then((result) {
             isSearching.value = false;
@@ -36,8 +38,20 @@ class SearchAddressPage extends HookWidget {
             isSearching.value = false;
             searchResults.value = [];
             debugPrint('POI search error: $error');
+
+            // 显示错误提示
+            if (error.toString().contains('10021') || error.toString().contains('CUQPS_HAS_EXCEEDED_THE_LIMIT')) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(const SnackBar(content: Text('请求过于频繁，请稍后再试'), duration: Duration(seconds: 2)));
+              }
+            }
           });
     }
+
+    // 使用防抖 hook，延迟 300ms 执行搜索
+    final debouncedSearch = useDebounce(() => performSearch(searchQuery.value), duration: const Duration(milliseconds: 800));
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -65,7 +79,6 @@ class SearchAddressPage extends HookWidget {
                 // 城市选择
                 GestureDetector(
                   onTap: () {
-                    // TODO: 实现城市选择
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('城市选择功能待实现')));
                   },
                   child: Row(
@@ -101,7 +114,8 @@ class SearchAddressPage extends HookWidget {
                     style: const TextStyle(fontSize: 15, color: Color(0xFF191919)),
                     onChanged: (value) {
                       searchQuery.value = value;
-                      performSearch(value);
+                      // 使用防抖函数，用户停止输入 300ms 后再执行搜索
+                      debouncedSearch();
                     },
                   ),
                 ),

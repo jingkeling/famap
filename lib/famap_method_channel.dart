@@ -16,6 +16,16 @@ class MethodChannelFamap extends FamapPlatform {
   }
 
   @override
+  Future<void> updatePrivacyShow({required bool hasShow, required bool hasContain}) async {
+    await methodChannel.invokeMethod('updatePrivacyShow', {'hasShow': hasShow, 'hasContain': hasContain});
+  }
+
+  @override
+  Future<void> updatePrivacyAgree({required bool hasAgree}) async {
+    await methodChannel.invokeMethod('updatePrivacyAgree', {'hasAgree': hasAgree});
+  }
+
+  @override
   Future<Location?> getLocation() async {
     final result = await methodChannel.invokeMethod<Map<dynamic, dynamic>>('getLocation');
     if (result == null) return null;

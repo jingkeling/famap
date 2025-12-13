@@ -1,5 +1,77 @@
 [中文](./CHANGELOG_zh.md)
 
+## 0.0.7
+
+### ⚠️ Breaking Changes
+
+* **Privacy Compliance API Changes** - Privacy compliance APIs are now exposed separately instead of being automatically called in `init()`:
+  - **`Famap.init()`** - Now only sets the API Key, no longer automatically sets privacy compliance status
+  - **New API: `Famap.updatePrivacyShow()`** - Set privacy policy display status (usually not needed)
+  - **New API: `Famap.updatePrivacyAgree()`** - Set privacy policy agreement status
+
+* **Location API Renamed** - To better reflect the asynchronous nature of native APIs:
+  - **`Famap.getLocation()`** → **`Famap.requestLocation()`** (deprecated, kept for backward compatibility)
+
+### ✨ New Features
+
+* **Privacy Compliance APIs** - Added separate privacy compliance control APIs:
+  ```dart
+  // Set privacy policy display status (call before showing privacy policy)
+  await Famap.updatePrivacyShow(
+    hasShow: true,      // Whether privacy policy has been shown to user
+    hasContain: true,   // Whether privacy policy contains AMap privacy statement
+  );
+
+  // Set privacy policy agreement status (call after user agrees)
+  await Famap.updatePrivacyAgree(
+    hasAgree: true,     // Whether user has agreed to privacy policy
+  );
+  ```
+
+### 📝 Migration Guide
+
+**Before (0.0.6 and earlier):**
+```dart
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Famap.init(androidKey: 'xxx', iosKey: 'xxx');
+  runApp(MyApp());
+}
+```
+
+**After (0.0.7):**
+```dart
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  
+  // 1. Set privacy policy display status (must be called before init)
+  await Famap.updatePrivacyShow(hasShow: true, hasContain: true);
+  
+  // 2. Show privacy policy to user and get their agreement
+  final userAgreed = await showPrivacyDialog();
+  
+  // 3. Set privacy policy agreement status (must be called before init)
+  if (userAgreed) {
+    await Famap.updatePrivacyAgree(hasAgree: true);
+  }
+  
+  // 4. Initialize SDK (set API Key, must be called after privacy compliance setup)
+  await Famap.init(androidKey: 'xxx', iosKey: 'xxx');
+  
+  runApp(MyApp());
+}
+```
+
+### 🔧 Technical Notes
+
+* Privacy compliance APIs follow AMap SDK naming conventions
+* Both Android and iOS platforms are fully implemented
+* Privacy compliance status must be set before using any AMap features
+* This change ensures compliance with privacy regulations
+* `requestLocation()` corresponds to native APIs:
+  - Android: `AMapLocationClient.startLocation()` (single shot, async callback)
+  - iOS: `AMapLocationManager.requestLocation()` (single shot, async closure)
+
 ## 0.0.6
 
 ### ✨ New Features

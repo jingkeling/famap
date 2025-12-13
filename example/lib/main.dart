@@ -1,14 +1,35 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:famap/famap.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'search_address_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // 初始化高德地图 SDK
-  await Famap.init(androidKey: '796bf8126b1109a53801c75b574cd4d7', iosKey: '9ba804655b58f36685d9610076e0b6fc');
+  // 加载环境变量
+  await dotenv.load(fileName: '.env');
+
+  // 1. 设置隐私政策展示状态（必须在 init 之前调用）
+  await Famap.updatePrivacyShow(hasShow: true, hasContain: true);
+
+  // 2. 设置隐私政策同意状态（必须在 init 之前调用）
+  // 注意：这里为了示例方便直接设置为 true，实际应用中应该：
+  // - 先展示隐私政策给用户
+  // - 等待用户同意后再调用 updatePrivacyAgree(hasAgree: true)
+  await Famap.updatePrivacyAgree(hasAgree: true);
+
+  // 3. 初始化高德地图 SDK（设置 API Key，必须在隐私合规设置之后）
+  final androidKey = dotenv.get('ANDROID_API_KEY');
+  final iosKey = dotenv.get('IOS_API_KEY');
+
+  if (androidKey.isEmpty || iosKey.isEmpty) {
+    throw Exception('请在 .env 文件中配置 ANDROID_API_KEY 和 IOS_API_KEY');
+  }
+
+  await Famap.init(androidKey: androidKey, iosKey: iosKey);
 
   runApp(const MyApp());
 }
@@ -42,49 +63,36 @@ class MapPage extends HookWidget {
     final isLocating = useState(false);
     final isMoving = useState(false);
     final isSearching = useState(false);
-    final isSnapping = useRef(false);
+    final reGeocodeTimer = useRef<Timer?>(null);
 
-    // 更新地图上的 POI 标记
-    void updatePoiMarkers() {
-      final pois = reGeocodeResult.value?.pois ?? [];
-      if (pois.isEmpty) {
-        mapController.value?.clearPoiMarkers();
-        return;
-      }
-
-      // POI 已按距离排序，取前 4 个
-      final displayPois = pois.take(4).toList();
-      final selectedIndex = selectedPoi.value != null ? displayPois.indexWhere((p) => p.id == selectedPoi.value!.id) : 0;
-
-      mapController.value?.setPoiMarkers(
-        displayPois.map((p) => p.location).toList(),
-        selectedIndex: selectedIndex >= 0 ? selectedIndex : 0,
-      );
-    }
-
-    // 吸附到指定 POI
-    Future<void> snapToPoi(Poi poi, double zoom) async {
-      selectedPoi.value = poi;
-      selectedLocation.value = poi.location;
-
-      // 设置吸附标志，防止 onCameraIdle 再次触发查询
-      isSnapping.value = true;
-
-      // 移动地图到 POI 坐标，保留当前缩放级别
-      await mapController.value?.moveCamera(CameraPosition(target: poi.location, zoom: zoom), animated: true, duration: 200);
-
-      // 更新 POI 标记
-      updatePoiMarkers();
-    }
+    // 清理定时器
+    useEffect(() {
+      return () {
+        reGeocodeTimer.value?.cancel();
+      };
+    }, []);
 
     // 逆地理编码
     Future<void> doReGeocode(LatLng location, double currentZoom) async {
       isSearching.value = true;
+      final startTime = DateTime.now();
 
       try {
-        final result = await Famap.reGeocode(location);
+        debugPrint('🗺️ 开始逆地理编码: ${location.latitude}, ${location.longitude}');
+        // 添加超时处理，避免无限等待
+        final result = await Famap.reGeocode(location).timeout(
+          const Duration(seconds: 10),
+          onTimeout: () {
+            debugPrint('🗺️ 逆地理编码超时');
+            return null;
+          },
+        );
+
+        final duration = DateTime.now().difference(startTime);
+        debugPrint('🗺️ 逆地理编码完成，耗时: ${duration.inMilliseconds}ms');
+
         if (result != null) {
-          debugPrint('POI count: ${result.pois.length}');
+          debugPrint('🗺️ POI count: ${result.pois.length}');
           // 按距离排序
           final sortedPois = List<Poi>.from(result.pois)..sort((a, b) => (a.distance ?? 999999).compareTo(b.distance ?? 999999));
 
@@ -105,35 +113,27 @@ class MapPage extends HookWidget {
             pois: sortedPois,
           );
 
-          // 吸附到最近的 POI（排序后第一个就是最近的），保留当前缩放级别
+          // 设置选中的 POI（最近的 POI）
           if (sortedPois.isNotEmpty) {
-            await snapToPoi(sortedPois.first, currentZoom);
+            selectedPoi.value = sortedPois.first;
+            selectedLocation.value = sortedPois.first.location;
           }
+        } else {
+          debugPrint('🗺️ 逆地理编码返回 null');
         }
       } catch (e) {
-        debugPrint('ReGeocode error: $e');
+        final duration = DateTime.now().difference(startTime);
+        debugPrint('🗺️ ReGeocode error: $e，耗时: ${duration.inMilliseconds}ms');
       } finally {
         isSearching.value = false;
+        debugPrint('🗺️ 逆地理编码结束，isSearching 已重置为 false');
       }
     }
 
     // 选择列表中的 POI
-    Future<void> selectPoi(Poi poi) async {
+    void selectPoi(Poi poi) {
       selectedPoi.value = poi;
-
-      // 获取当前缩放级别
-      final currentPosition = await mapController.value?.getCameraPosition();
-      final currentZoom = currentPosition?.zoom ?? 16.0;
-
-      // 吸附到选中的 POI，保留当前缩放级别
-      isSnapping.value = true;
-      await mapController.value?.moveCamera(
-        CameraPosition(target: poi.location, zoom: currentZoom),
-        animated: true,
-        duration: 200,
-      );
-
-      updatePoiMarkers();
+      selectedLocation.value = poi.location;
     }
 
     // 请求定位权限
@@ -170,21 +170,30 @@ class MapPage extends HookWidget {
     // 获取当前位置
     Future<void> getLocation() async {
       isLocating.value = true;
+      final startTime = DateTime.now();
 
       try {
+        debugPrint('📍 开始定位...');
         final hasPermission = await requestLocationPermission();
         if (!hasPermission) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('未获得定位权限')));
           return;
         }
+        debugPrint('📍 权限已获取，开始请求定位...');
+        final location = await Famap.requestLocation();
+        final duration = DateTime.now().difference(startTime);
+        debugPrint('📍 定位完成，耗时: ${duration.inMilliseconds}ms');
 
-        final location = await Famap.getLocation();
         if (location != null) {
+          debugPrint('📍 定位成功: ${location.latitude}, ${location.longitude}');
           await mapController.value?.moveCamera(CameraPosition(target: location.latLng, zoom: 16.0));
         } else {
+          debugPrint('📍 定位失败: 返回 null');
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('定位失败')));
         }
       } catch (e) {
+        final duration = DateTime.now().difference(startTime);
+        debugPrint('📍 定位错误: $e，耗时: ${duration.inMilliseconds}ms');
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('定位错误: $e')));
       } finally {
         isLocating.value = false;
@@ -250,6 +259,9 @@ class MapPage extends HookWidget {
           animated: true,
           duration: 300,
         );
+        // 设置选中的 POI
+        selectedPoi.value = result;
+        selectedLocation.value = result.location;
         // 触发逆地理编码
         doReGeocode(result.location, currentZoom);
       }
@@ -295,23 +307,18 @@ class MapPage extends HookWidget {
                     mapController.value = controller;
                   },
                   onCameraMoveStart: () {
-                    // 如果是吸附触发的移动，不清除状态
-                    if (isSnapping.value) return;
-
                     isMoving.value = true;
                     selectedPoi.value = null;
-                    mapController.value?.clearPoiMarkers();
                   },
                   onCameraIdle: (position) {
-                    // 如果是吸附触发的移动，不再查询
-                    if (isSnapping.value) {
-                      isSnapping.value = false;
-                      return;
-                    }
-
                     isMoving.value = false;
                     selectedLocation.value = position.target;
-                    doReGeocode(position.target, position.zoom);
+
+                    // 防抖：取消之前的定时器，300ms 后再执行逆地理编码
+                    reGeocodeTimer.value?.cancel();
+                    reGeocodeTimer.value = Timer(const Duration(milliseconds: 300), () {
+                      doReGeocode(position.target, position.zoom);
+                    });
                   },
                 ),
 

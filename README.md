@@ -82,6 +82,18 @@ import 'package:famap/famap.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
+  // 1. Set privacy policy display status (must be called before init)
+  await Famap.updatePrivacyShow(hasShow: true, hasContain: true);
+  
+  // 2. Show privacy policy to user and get their agreement
+  final userAgreed = await showPrivacyDialog();
+  
+  // 3. Set privacy policy agreement status (must be called before init)
+  if (userAgreed) {
+    await Famap.updatePrivacyAgree(hasAgree: true);
+  }
+  
+  // 4. Initialize SDK (set API Key, must be called after privacy compliance setup)
   await Famap.init(
     androidKey: 'YOUR_ANDROID_KEY',
     iosKey: 'YOUR_IOS_KEY',
@@ -90,6 +102,8 @@ void main() async {
   runApp(MyApp());
 }
 ```
+
+> **Note**: Starting from version 0.0.7, privacy compliance APIs must be called separately. You must set privacy compliance status before using any AMap features.
 
 ### Display Map
 
@@ -112,10 +126,10 @@ AMapView(
 )
 ```
 
-### Get Current Location
+### Request Current Location
 
 ```dart
-final location = await Famap.getLocation();
+final location = await Famap.requestLocation();
 if (location != null) {
   print('Coordinates: ${location.latitude}, ${location.longitude}');
   print('Address: ${location.address}');
@@ -175,15 +189,56 @@ await _mapController.setPoiMarkers(
 await _mapController.clearPoiMarkers();
 ```
 
+### POI Search
+
+```dart
+// Keyword search
+final result = await Famap.searchPoiByKeyword(
+  keyword: 'restaurant',
+  city: 'Beijing',
+  page: 1,
+  pageSize: 20,
+);
+if (result != null) {
+  print('Found ${result.totalCount} results');
+  for (final poi in result.pois) {
+    print('- ${poi.name}');
+  }
+}
+
+// Around search
+final aroundResult = await Famap.searchPoiAround(
+  keyword: 'restaurant',
+  location: LatLng(39.909187, 116.397451),
+  radius: 1000, // Search radius 1000 meters
+  page: 1,
+  pageSize: 20,
+);
+
+// Input tips search (for search autocomplete)
+final tips = await Famap.searchInputTips(
+  keyword: 'Tianan',
+  city: 'Beijing',
+);
+for (final tip in tips) {
+  print('- ${tip.name}');
+}
+```
+
 ## API Reference
 
 ### Famap
 
 | Method | Description |
 |--------|-------------|
-| `init({androidKey, iosKey})` | Initialize SDK |
-| `getLocation()` | Get current location, returns `Location?` |
+| `init({androidKey, iosKey})` | Initialize SDK (only sets API Key) |
+| `updatePrivacyShow({hasShow, hasContain})` | Set privacy policy display status (usually not needed) |
+| `updatePrivacyAgree({hasAgree})` | Set privacy policy agreement status |
+| `requestLocation()` | Request current location (single shot), returns `Location?` |
 | `reGeocode(LatLng)` | Reverse geocoding, returns `ReGeocodeResult?` |
+| `searchPoiByKeyword({keyword, city, types, page, pageSize})` | POI keyword search, returns `PoiSearchResult?` |
+| `searchPoiAround({keyword, location, radius, types, page, pageSize})` | POI around search, returns `PoiSearchResult?` |
+| `searchInputTips({keyword, city, types})` | Input tips search, returns `List<InputTip>` |
 
 ### AMapView
 
@@ -270,6 +325,30 @@ class Poi {
   final String? address;
   final LatLng location;
   final int? distance; // meters
+}
+```
+
+#### PoiSearchResult
+
+```dart
+class PoiSearchResult {
+  final List<Poi> pois;
+  final int totalCount;    // Total number of results
+  final int pageCount;     // Total number of pages
+  final int currentPage;   // Current page number
+}
+```
+
+#### InputTip
+
+```dart
+class InputTip {
+  final String name;
+  final String? address;
+  final String? district;
+  final String? adcode;
+  final LatLng? location;
+  final String? poiId;
 }
 ```
 

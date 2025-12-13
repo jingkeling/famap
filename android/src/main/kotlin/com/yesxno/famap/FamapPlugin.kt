@@ -51,14 +51,8 @@ class FamapPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
             "init" -> {
                 val key = call.argument<String>("key")
                 if (key != null) {
-                    // 设置高德地图隐私合规
-                    MapsInitializer.updatePrivacyShow(context, true, true)
-                    MapsInitializer.updatePrivacyAgree(context, true)
-                    AMapLocationClient.updatePrivacyShow(context, true, true)
-                    AMapLocationClient.updatePrivacyAgree(context, true)
-                    ServiceSettings.updatePrivacyShow(context, true, true)
-                    ServiceSettings.updatePrivacyAgree(context, true)
-                    // 设置 API Key
+                    // 只设置 API Key，不设置隐私合规状态
+                    // 隐私合规状态需要通过 updatePrivacyShow 和 updatePrivacyAgree 单独设置
                     MapsInitializer.setApiKey(key)
                     AMapLocationClient.setApiKey(key)
                     ServiceSettings.getInstance().setApiKey(key)
@@ -66,6 +60,25 @@ class FamapPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                 } else {
                     result.error("INVALID_KEY", "API Key is required", null)
                 }
+            }
+
+            "updatePrivacyShow" -> {
+                val hasShow = call.argument<Boolean>("hasShow") ?: false
+                val hasContain = call.argument<Boolean>("hasContain") ?: false
+                // 设置高德地图隐私合规展示状态
+                MapsInitializer.updatePrivacyShow(context, hasShow, hasContain)
+                AMapLocationClient.updatePrivacyShow(context, hasShow, hasContain)
+                ServiceSettings.updatePrivacyShow(context, hasShow, hasContain)
+                result.success(null)
+            }
+
+            "updatePrivacyAgree" -> {
+                val hasAgree = call.argument<Boolean>("hasAgree") ?: false
+                // 设置高德地图隐私合规同意状态
+                MapsInitializer.updatePrivacyAgree(context, hasAgree)
+                AMapLocationClient.updatePrivacyAgree(context, hasAgree)
+                ServiceSettings.updatePrivacyAgree(context, hasAgree)
+                result.success(null)
             }
 
             "getLocation" -> {
@@ -131,7 +144,9 @@ class FamapPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
             val option = AMapLocationClientOption()
             option.isOnceLocation = true
             option.locationMode = AMapLocationClientOption.AMapLocationMode.Hight_Accuracy
-            option.isNeedAddress = true
+            // 不获取地址信息（isNeedAddress = false），只获取经纬度，更快
+            // 如果需要地址信息，可以后续调用 reGeocode API
+            option.isNeedAddress = false
             option.httpTimeOut = 30000
 
             locationClient?.setLocationOption(option)
@@ -139,18 +154,12 @@ class FamapPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                 mainHandler.post {
                     if (location != null) {
                         if (location.errorCode == 0) {
+                            // 只返回基本定位信息（经纬度、精度），不返回地址
+                            // 地址信息可以通过后续调用 reGeocode API 获取
                             val locationMap = mapOf(
                                 "latitude" to location.latitude,
                                 "longitude" to location.longitude,
-                                "accuracy" to location.accuracy.toDouble(),
-                                "address" to location.address,
-                                "country" to location.country,
-                                "province" to location.province,
-                                "city" to location.city,
-                                "district" to location.district,
-                                "adcode" to location.adCode,
-                                "street" to location.street,
-                                "streetNumber" to location.streetNum
+                                "accuracy" to location.accuracy.toDouble()
                             )
                             result.success(locationMap)
                         } else {

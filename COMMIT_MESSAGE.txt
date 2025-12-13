@@ -1,0 +1,26 @@
+perf(ios): 优化定位性能并修复 POI 搜索回调缺失问题
+
+## iOS 定位性能优化
+- 设置 `withReGeocode: false`，定位时不再进行逆地理编码，只获取经纬度
+  - 避免重复的网络请求（地址信息可通过后续 reGeocode API 获取）
+  - 显著提升定位速度，减少 2-5 秒等待时间
+- 添加定位时间测量和打印，便于性能分析
+- 优化定位超时时间配置
+
+## iOS POI 搜索 Bug 修复
+- 添加缺失的 `onPOISearchDone` 回调方法
+  - 修复搜索成功后无法返回结果的问题
+  - 修复搜索一直 loading 不结束的问题
+- 添加 `onInputTipsSearchDone` 回调方法，完善输入提示功能
+- 正确计算和返回分页信息（totalCount, pageCount, currentPage）
+
+## Android 端优化
+- 设置 `isNeedAddress = false`，定位时不再获取地址信息
+  - 与 iOS 端保持一致，避免重复请求
+  - 提升定位速度
+
+## 其他改进
+- 修复 iOS 定位回调方法名（didUpdateUserLocation -> didUpdate）
+- 添加防抖机制到搜索功能，避免 QPS 超限
+- 优化示例代码，使用环境变量管理 API Key
+

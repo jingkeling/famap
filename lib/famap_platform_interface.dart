@@ -22,7 +22,22 @@ abstract class FamapPlatform extends PlatformInterface {
     throw UnimplementedError('init() has not been implemented.');
   }
 
-  /// 获取当前定位
+  /// 设置隐私政策展示状态
+  ///
+  /// [hasShow] 是否已向用户展示隐私政策
+  /// [hasContain] 隐私政策中是否包含高德地图隐私说明
+  Future<void> updatePrivacyShow({required bool hasShow, required bool hasContain}) {
+    throw UnimplementedError('updatePrivacyShow() has not been implemented.');
+  }
+
+  /// 设置隐私政策同意状态
+  ///
+  /// [hasAgree] 用户是否同意隐私政策
+  Future<void> updatePrivacyAgree({required bool hasAgree}) {
+    throw UnimplementedError('updatePrivacyAgree() has not been implemented.');
+  }
+
+  /// 请求当前位置（单次定位）
   Future<Location?> getLocation() {
     throw UnimplementedError('getLocation() has not been implemented.');
   }

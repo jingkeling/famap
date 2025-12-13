@@ -36,6 +36,9 @@ dependencies:
   
   # Flutter Hooks
   flutter_hooks: ^0.21.3+1
+  
+  # 环境变量配置
+  flutter_dotenv: ^5.1.0
 
 dev_dependencies:
   integration_test:
@@ -48,4 +51,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  
+  # 环境变量文件
+  assets:
+    - .env
 

@@ -1,5 +1,77 @@
 [English](./CHANGELOG.md)
 
+## 0.0.7
+
+### ⚠️ 破坏性变更
+
+* **隐私合规 API 变更** - 隐私合规 API 现在单独暴露，不再在 `init()` 中自动调用：
+  - **`Famap.init()`** - 现在只设置 API Key，不再自动设置隐私合规状态
+  - **新增 API: `Famap.updatePrivacyShow()`** - 设置隐私政策展示状态（通常不需要调用）
+  - **新增 API: `Famap.updatePrivacyAgree()`** - 设置隐私政策同意状态
+
+* **定位 API 重命名** - 为了更准确地反映原生 API 的异步特性：
+  - **`Famap.getLocation()`** → **`Famap.requestLocation()`** （已废弃，保留向后兼容）
+
+### ✨ 新功能
+
+* **隐私合规 API** - 新增独立的隐私合规控制 API：
+  ```dart
+  // 设置隐私政策展示状态（在展示隐私政策前调用）
+  await Famap.updatePrivacyShow(
+    hasShow: true,      // 是否已向用户展示隐私政策
+    hasContain: true,   // 隐私政策中是否包含高德地图隐私说明
+  );
+
+  // 设置隐私政策同意状态（在用户同意后调用）
+  await Famap.updatePrivacyAgree(
+    hasAgree: true,     // 用户是否同意隐私政策
+  );
+  ```
+
+### 📝 迁移指南
+
+**之前（0.0.6 及更早版本）：**
+```dart
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Famap.init(androidKey: 'xxx', iosKey: 'xxx');
+  runApp(MyApp());
+}
+```
+
+**现在（0.0.7）：**
+```dart
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  
+  // 1. 设置隐私政策展示状态（必须在 init 之前调用）
+  await Famap.updatePrivacyShow(hasShow: true, hasContain: true);
+  
+  // 2. 向用户展示隐私政策并获取同意
+  final userAgreed = await showPrivacyDialog();
+  
+  // 3. 设置隐私政策同意状态（必须在 init 之前调用）
+  if (userAgreed) {
+    await Famap.updatePrivacyAgree(hasAgree: true);
+  }
+  
+  // 4. 初始化 SDK（设置 API Key，必须在隐私合规设置之后）
+  await Famap.init(androidKey: 'xxx', iosKey: 'xxx');
+  
+  runApp(MyApp());
+}
+```
+
+### 🔧 技术说明
+
+* 隐私合规 API 命名与高德 SDK 保持一致
+* Android 和 iOS 平台均已完整实现
+* 在使用任何高德地图功能前，必须先设置隐私合规状态
+* 此变更确保符合隐私合规要求
+* `requestLocation()` 对应原生 API：
+  - Android: `AMapLocationClient.startLocation()` (单次定位，异步回调)
+  - iOS: `AMapLocationManager.requestLocation()` (单次定位，异步闭包)
+
 ## 0.0.6
 
 ### ✨ 新功能

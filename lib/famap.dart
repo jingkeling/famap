@@ -13,16 +13,56 @@ class Famap {
   ///
   /// [androidKey] Android 平台的 API Key
   /// [iosKey] iOS 平台的 API Key
+  ///
+  /// 注意：初始化后需要调用 [updatePrivacyShow] 和 [updatePrivacyAgree] 来设置隐私合规状态
   static Future<void> init({required String androidKey, required String iosKey}) {
     return FamapPlatform.instance.init(androidKey: androidKey, iosKey: iosKey);
   }
 
-  /// 获取当前定位（单次定位）
+  /// 设置隐私政策展示状态
   ///
-  /// 返回 [Location] 对象，包含经纬度、精度、地址等信息
-  /// 如果定位失败返回 null
-  static Future<Location?> getLocation() {
+  /// **注意：通常不需要调用此方法。** 如果客户端已有持久化状态判断是否展示过隐私政策，
+  /// 只需在应用启动时根据该状态调用 [updatePrivacyAgree] 即可。
+  ///
+  /// [hasShow] 是否已向用户展示隐私政策
+  /// [hasContain] 隐私政策中是否包含高德地图隐私说明
+  static Future<void> updatePrivacyShow({required bool hasShow, required bool hasContain}) {
+    return FamapPlatform.instance.updatePrivacyShow(hasShow: hasShow, hasContain: hasContain);
+  }
+
+  /// 设置隐私政策同意状态
+  ///
+  /// 在用户同意隐私政策后调用此方法
+  ///
+  /// [hasAgree] 用户是否同意隐私政策
+  static Future<void> updatePrivacyAgree({required bool hasAgree}) {
+    return FamapPlatform.instance.updatePrivacyAgree(hasAgree: hasAgree);
+  }
+
+  /// 请求当前位置（单次定位）
+  ///
+  /// 异步请求一次定位，返回 [Location] 对象，包含经纬度、精度、地址等信息。
+  /// 如果定位失败返回 null。
+  ///
+  /// 原生实现：
+  /// - Android: `AMapLocationClient.startLocation()` (单次定位，通过回调返回)
+  /// - iOS: `AMapLocationManager.requestLocation()` (单次定位，通过闭包返回)
+  ///
+  /// 使用示例：
+  /// ```dart
+  /// final location = await Famap.requestLocation();
+  /// if (location != null) {
+  ///   print('坐标: ${location.latitude}, ${location.longitude}');
+  /// }
+  /// ```
+  static Future<Location?> requestLocation() {
     return FamapPlatform.instance.getLocation();
+  }
+
+  /// @deprecated 使用 [requestLocation] 代替
+  @Deprecated('使用 requestLocation() 代替')
+  static Future<Location?> getLocation() {
+    return requestLocation();
   }
 
   /// 逆地理编码

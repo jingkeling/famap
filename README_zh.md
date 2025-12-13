@@ -82,6 +82,18 @@ import 'package:famap/famap.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
+  // 1. 设置隐私政策展示状态（必须在 init 之前调用）
+  await Famap.updatePrivacyShow(hasShow: true, hasContain: true);
+  
+  // 2. 向用户展示隐私政策并获取同意
+  final userAgreed = await showPrivacyDialog();
+  
+  // 3. 设置隐私政策同意状态（必须在 init 之前调用）
+  if (userAgreed) {
+    await Famap.updatePrivacyAgree(hasAgree: true);
+  }
+  
+  // 4. 初始化 SDK（设置 API Key，必须在隐私合规设置之后）
   await Famap.init(
     androidKey: 'YOUR_ANDROID_KEY',
     iosKey: 'YOUR_IOS_KEY',
@@ -90,6 +102,8 @@ void main() async {
   runApp(MyApp());
 }
 ```
+
+> **注意**: 从 0.0.7 版本开始，隐私合规 API 需要单独调用。在使用任何高德地图功能前，必须先设置隐私合规状态。
 
 ### 显示地图
 
@@ -112,10 +126,10 @@ AMapView(
 )
 ```
 
-### 获取当前定位
+### 请求当前位置
 
 ```dart
-final location = await Famap.getLocation();
+final location = await Famap.requestLocation();
 if (location != null) {
   print('坐标: ${location.latitude}, ${location.longitude}');
   print('地址: ${location.address}');
@@ -175,15 +189,56 @@ await _mapController.setPoiMarkers(
 await _mapController.clearPoiMarkers();
 ```
 
+### POI 搜索
+
+```dart
+// 关键字搜索
+final result = await Famap.searchPoiByKeyword(
+  keyword: '餐厅',
+  city: '北京',
+  page: 1,
+  pageSize: 20,
+);
+if (result != null) {
+  print('找到 ${result.totalCount} 个结果');
+  for (final poi in result.pois) {
+    print('- ${poi.name}');
+  }
+}
+
+// 周边搜索
+final aroundResult = await Famap.searchPoiAround(
+  keyword: '餐厅',
+  location: LatLng(39.909187, 116.397451),
+  radius: 1000, // 搜索半径 1000 米
+  page: 1,
+  pageSize: 20,
+);
+
+// 输入提示搜索（用于搜索框自动补全）
+final tips = await Famap.searchInputTips(
+  keyword: '天安',
+  city: '北京',
+);
+for (final tip in tips) {
+  print('- ${tip.name}');
+}
+```
+
 ## API 参考
 
 ### Famap
 
 | 方法 | 说明 |
 |------|------|
-| `init({androidKey, iosKey})` | 初始化 SDK |
-| `getLocation()` | 获取当前定位，返回 `Location?` |
+| `init({androidKey, iosKey})` | 初始化 SDK（只设置 API Key） |
+| `updatePrivacyShow({hasShow, hasContain})` | 设置隐私政策展示状态（通常不需要调用） |
+| `updatePrivacyAgree({hasAgree})` | 设置隐私政策同意状态 |
+| `requestLocation()` | 请求当前位置（单次定位），返回 `Location?` |
 | `reGeocode(LatLng)` | 逆地理编码，返回 `ReGeocodeResult?` |
+| `searchPoiByKeyword({keyword, city, types, page, pageSize})` | POI 关键字搜索，返回 `PoiSearchResult?` |
+| `searchPoiAround({keyword, location, radius, types, page, pageSize})` | POI 周边搜索，返回 `PoiSearchResult?` |
+| `searchInputTips({keyword, city, types})` | 输入提示搜索，返回 `List<InputTip>` |
 
 ### AMapView
 
@@ -270,6 +325,30 @@ class Poi {
   final String? address;
   final LatLng location;
   final int? distance; // 距离（米）
+}
+```
+
+#### PoiSearchResult
+
+```dart
+class PoiSearchResult {
+  final List<Poi> pois;
+  final int totalCount;    // 总记录数
+  final int pageCount;     // 总页数
+  final int currentPage;   // 当前页码
+}
+```
+
+#### InputTip
+
+```dart
+class InputTip {
+  final String name;
+  final String? address;
+  final String? district;
+  final String? adcode;
+  final LatLng? location;
+  final String? poiId;
 }
 ```
 
